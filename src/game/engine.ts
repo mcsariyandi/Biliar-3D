@@ -1421,6 +1421,8 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     return JSON.stringify([
       n, rp ? [rp.speed, Math.floor(performance.now() / 130)] : 0, players.length ? [panelInfo(0), panelInfo(1)] : 0, mask, state, cur, ballInHand, gameActive, rules, neon, settings.lang,
       q(power, 400), q(spinX, 200), q(spinY, 200), q(elev, 100), L.cw, L.ch, dpr, neon ? nA() + nB() : "", players.map((p) => p.cpu), peerOk,
+      // posisi panel ikut menentukan cache: berubah saat HP diputar 180° (notch pindah sisi)
+      Math.round(L.sl.x), Math.round(L.sl.y), Math.round(L.sp.cx), Math.round(L.sp.cy), Math.round(L.ox), Math.round(L.oy),
     ]);
   }
   function drawOverlayUI() {
@@ -1704,8 +1706,17 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
 
   /* ====== Mulai ====== */
   window.addEventListener("resize", layout, sig);
-  let orT = 0;
-  window.addEventListener("orientationchange", () => { clearTimeout(orT); orT = window.setTimeout(layout, 150); }, sig);
+  // HP diputar landscape kiri ↔ kanan: ukuran layar sama sehingga "resize" tidak terpicu, padahal notch pindah sisi.
+  // Hitung ulang beberapa kali (WebView memperbarui safe-area agak terlambat) dan pantau perubahan inset.
+  let orTs = [];
+  const relayout = () => { orTs.forEach(clearTimeout); orTs = [120, 450, 1000].map((ms) => window.setTimeout(layout, ms)); };
+  window.addEventListener("orientationchange", relayout, sig);
+  try { screen.orientation && screen.orientation.addEventListener("change", relayout, sig); } catch (e) { /* abaikan */ }
+  const insWatch = window.setInterval(() => {
+    const a = insets(), b = L.ins || {};
+    if (Math.abs(a.l - (b.l || 0)) > 0.5 || Math.abs(a.r - (b.r || 0)) > 0.5 || Math.abs(a.t - (b.t || 0)) > 0.5 || Math.abs(a.b - (b.b || 0)) > 0.5) layout();
+  }, 700);
+  ac.signal.addEventListener("abort", () => { clearInterval(insWatch); orTs.forEach(clearTimeout); });
   window.addEventListener("pagehide", () => { store.addPlay(flushPlay()); store.save(); }, sig);
   neon = false; setGeometry();
   players = [{ nk: "you", cpu: false, group: null, score: 0 }, { nk: "cpu", cpu: true, group: null, score: 0 }];
