@@ -673,19 +673,46 @@ export default function App() {
   const stopRec = () => { const r = recRef.current; if (r && r.state !== "inactive") r.stop(); };
   const recordReplay = () => {
     const e = engineRef.current, glc = document.querySelector("canvas.gl") as HTMLCanvasElement | null;
-    if (!e || !glc || !(glc as any).captureStream || typeof MediaRecorder === "undefined") { toast(t("videoNo")); return; }
+    if (!e || !glc || typeof MediaRecorder === "undefined") { toast(t("videoNo")); return; }
+    // kanvas video berukuran tetap & kelipatan 16 (aman untuk encoder H.264), tidak ikut berubah walau resolusi layar berubah
+    const aspect = glc.width / Math.max(1, glc.height);
+    const maxW = (navigator.hardwareConcurrency || 4) <= 4 ? 960 : 1280;
+    let vw = maxW, vh = Math.round(vw / aspect / 16) * 16;
+    if (vh > 720) { vh = 720; vw = Math.round((vh * aspect) / 16) * 16; }
+    const rc = document.createElement("canvas"); rc.width = vw; rc.height = vh;
+    const rx = rc.getContext("2d", { alpha: false });
+    if (!rx || !(rc as any).captureStream) { toast(t("videoNo")); return; }
+    rx.fillStyle = "#0a0b0a"; rx.fillRect(0, 0, vw, vh);
+    const vs: MediaStream = (rc as any).captureStream(0);
+    const vt = vs.getVideoTracks()[0] as any;
+    const manual = !!(vt && vt.requestFrame);
+    const vs2: MediaStream = manual ? vs : (rc as any).captureStream(30);
     const dur = e.replayForRecord();
     if (!dur) return;
-    const vs: MediaStream = (glc as any).captureStream(30);
     const as = e.audioStream() as MediaStream | null;
-    const stream = new MediaStream([...vs.getVideoTracks(), ...(as ? as.getAudioTracks() : [])]);
-    const mime = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || "";
+    const stream = new MediaStream([...vs2.getVideoTracks(), ...(as ? as.getAudioTracks() : [])]);
+    const mime = [
+      'video/mp4;codecs="avc1.42E01F,mp4a.40.2"', "video/mp4;codecs=avc1", "video/mp4",
+      "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm",
+    ].find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || "";
     let mr: MediaRecorder;
-    try { mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 5_000_000 } : undefined); } catch { toast(t("videoNo")); return; }
+    try { mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: vw >= 1280 ? 6_000_000 : 4_000_000, audioBitsPerSecond: 128_000 } : undefined); }
+    catch { toast(t("videoNo")); return; }
+    // salin setiap frame yang digambar game ke kanvas video
+    // maksimal 30 fps: beban encoder lebih ringan sehingga game tetap lancar saat merekam
+    let lastCap = 0;
+    e.setRecordHook((src) => {
+      const now = performance.now();
+      if (now - lastCap < 31) return;
+      lastCap = now;
+      rx.drawImage(src, 0, 0, vw, vh);
+      if (manual) vt.requestFrame();
+    });
     const chunks: Blob[] = [];
     mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
     mr.onstop = () => {
-      vs.getTracks().forEach((x) => x.stop());
+      engineRef.current?.setRecordHook(null);
+      vs.getTracks().forEach((x) => x.stop()); if (vs2 !== vs) vs2.getTracks().forEach((x) => x.stop());
       recRef.current = null; setRec(false);
       const type = (mr.mimeType || mime || "video/webm").split(";")[0];
       const blob = new Blob(chunks, { type });
@@ -693,9 +720,9 @@ export default function App() {
       setVideo({ blob, url: URL.createObjectURL(blob), mime: type, name: `Biliar3D-${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "")}.${type.includes("mp4") ? "mp4" : "webm"}` });
     };
     recRef.current = mr;
-    mr.start(250); setRec(true);
-    // mulai putar tepat setelah perekam siap: video dimulai dari sodokan stik
-    window.setTimeout(() => e.replayGo(), 180);
+    mr.start(500); setRec(true);
+    // mulai putar tepat setelah perekam siap: video dimulai dari ayunan stik
+    window.setTimeout(() => e.replayGo(), 250);
     window.setTimeout(stopRec, Math.min(90, dur + 2) * 1000);
   };
   // berhenti merekam saat replay selesai / ditutup

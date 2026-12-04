@@ -1745,11 +1745,15 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
   camMode = settings.cam === "free" ? "top" : settings.cam || "top"; applyCamMode(true);
   layout(); applyCamMode(true); calcCam();
   let last = performance.now(), raf = 0, dead = false, dbgSpeed = 1;
+  let recHook = null;
   function frame(now) {
     if (dead) return;
     let dt = (now - last) / 1000; last = now; if (dt > 0.05) dt = 0.05; if (dt < 0) dt = 0;
     for (let i = 0; i < dbgSpeed; i++) update(dt);
-    draw(); notify(); raf = requestAnimationFrame(frame);
+    draw();
+    // perekam video: salin gambar WebGL tepat setelah digambar (sebelum buffer dibersihkan browser)
+    if (recHook) { try { recHook(glc); } catch (e) { /* abaikan */ } }
+    notify(); raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
 
@@ -1795,6 +1799,8 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       rp.t = rpT0(rp.rec); rp.i0 = 0; rp.ev = 0; rp.paused = true; rp.speed = 1; rp.clip = clipEnd(rp.rec); sinking = []; trails = []; applyReplay(); notify(true);
       return (rp.clip + CUE_PRE) / 0.35; // batas aman (gerak lambat sinematik memperpanjang durasi)
     },
+    /** Mode rekam: setiap frame disalin ke kanvas video berukuran tetap. */
+    setRecordHook(fn: ((src: HTMLCanvasElement) => void) | null) { recHook = fn; R3.setRecording(!!fn); },
     replayGo() { if (rp) { rp.paused = false; notify(true); } },
     replayClipEnd() { if (rp) { rp.clip = 0; notify(true); } },
     audioStream: () => sfx.stream(),

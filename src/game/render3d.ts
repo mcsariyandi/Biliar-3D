@@ -850,6 +850,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
   let dyn = 1;            // skala resolusi dinamis (0.6 – 1)
   let perf = 0;           // tingkat penghematan otomatis: 1 = bloom mati, 2 = bayangan ringan, 3 = tanpa bayangan
   let emaDt = 16.7, slowT = 0, fastT = 0, lastRenderAt = 0, calmUntil = 0, ups = 0;
+  let recMode = false;    // sedang merekam video: gambar setiap frame & jangan ubah resolusi
   function targetPR() {
     const cap = quality === "high" ? 1.75 : quality === "low" ? 1 : 1.4;
     const budget = Math.sqrt(PX_BUDGET[quality] / Math.max(1, V.cw * V.ch));
@@ -901,6 +902,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     calmUntil = now + 2500; emaDt = 16.7;
   }
   function perfTick(now, rendered) {
+    if (recMode) { lastRenderAt = 0; return; }
     if (rendered && lastRenderAt && now - lastRenderAt < 1500 && now > calmUntil) {
       const d = now - lastRenderAt;
       emaDt += (Math.min(d, 250) - emaDt) * (d > 60 ? 0.25 : 0.06); // HP yang sangat lambat langsung terdeteksi
@@ -1113,7 +1115,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     if (ghostRing.visible) sig += "gh" + q(ghostRing.position.x) + q(ghostRing.position.z);
     if (bihRing.visible || np > 0 || nf || fr.sinking.length) sig += "anim" + now;
     if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = objSig !== lastObjSig || forceShadow;
-    const draw = sig !== lastSig || forceShadow;
+    const draw = recMode || sig !== lastSig || forceShadow;
     if (draw) { if (composer) composer.render(); else renderer.render(scene, camera); lastSig = sig; }
     perfTick(performance.now(), draw);
     lastObjSig = objSig; forceShadow = false;
@@ -1123,6 +1125,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
   return {
     canvas: glc, setTable, setBalls, setCue, setQuality, resize, setCamera, project, toTable, fitView, render,
     get quality() { return quality; },
+    setRecording(on: boolean) { recMode = on; lastSig = ""; },
     perfInfo: () => ({ dyn, perf, pr: renderer.getPixelRatio(), ema: +emaDt.toFixed(1), bloom: !!composer }),
     info: () => renderer.info,
     dispose() { if (composer) composer.dispose(); disposeGroup(tableG); disposeGroup(ballG); renderer.dispose(); if (envRT) envRT.dispose(); pmrem.dispose(); },
