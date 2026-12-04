@@ -332,3 +332,54 @@ export function fetchDaily(key: string, ms = 3500): Promise<DailyEntry[]> {
   });
 }
 export const myDeviceId = () => deviceId();
+
+/* ---------- Nickname unik: daftar nama disimpan sebagai pesan "retained" per nama di broker ----------
+   Pemilik = id perangkat. Klaim diperbarui setiap aplikasi dibuka; klaim yang tidak diperbarui
+   selama 45 hari dianggap kosong lagi (mis. aplikasi sudah dihapus). */
+export type NickResult = "ok" | "taken" | "offline";
+const NICK_TTL = 45 * 86400000;
+/** Nama dianggap sama tanpa membedakan huruf besar/kecil dan spasi. */
+export function nickKey(name: string) {
+  const n = name.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+  return Array.from(new TextEncoder().encode(n), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+export function claimNick(name: string, release?: string): Promise<NickResult> {
+  const me = deviceId(), key = nickKey(name), topic = `biliar3d/nick/${key}`;
+  return new Promise((res) => {
+    let done = false, phase: "read" | "verify" = "read", taken = false;
+    const finish = (r: NickResult) => {
+      if (done) return; done = true;
+      clearTimeout(tRead); clearTimeout(tOff);
+      window.setTimeout(() => conns.forEach((c) => c.close()), 600);
+      res(r);
+    };
+    const onMsg = (_t: string, p: string) => {
+      if (!p) return;
+      try {
+        const o = JSON.parse(p);
+        if (o && o.u && o.u !== me && Date.now() - (Number(o.t) || 0) < NICK_TTL) {
+          taken = true;
+          if (phase === "verify") finish("taken"); // orang lain menulis tepat setelah kita: dia yang menang
+        }
+      } catch { /* abaikan */ }
+    };
+    const conns = brokerList().map((u) => new MqttWs(u, [topic], onMsg, () => {}));
+    // tunggu pesan retained dari broker yang tersambung, lalu putuskan
+    let tRead = 0;
+    const tOff = window.setTimeout(() => finish(conns.some((c) => c.ready) ? (taken ? "taken" : "ok") : "offline"), 9000);
+    const poll = window.setInterval(() => {
+      if (done) { clearInterval(poll); return; }
+      if (!conns.some((c) => c.ready) || tRead) return;
+      tRead = window.setTimeout(() => {
+        clearInterval(poll);
+        if (taken) { finish("taken"); return; }
+        phase = "verify";
+        const body = JSON.stringify({ u: me, n: name.slice(0, 14), t: Date.now() });
+        for (const c of conns) if (c.ready) c.publish(topic, body, true);
+        // lepaskan nama lama milik kita agar bisa dipakai orang lain
+        if (release && nickKey(release) !== key) for (const c of conns) if (c.ready) c.publish(`biliar3d/nick/${nickKey(release)}`, "", true);
+        window.setTimeout(() => finish("ok"), 1500);
+      }, 1800);
+    }, 150);
+  });
+}

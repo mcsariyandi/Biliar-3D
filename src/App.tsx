@@ -7,7 +7,7 @@ import { Music, listTracks, addTracks, removeTrack, type Track, type MusicSrc } 
 import * as store from "./game/store";
 import { ROUND_KEYS, champion, newTournament, report, yourMatch, type TState } from "./game/tournament";
 import { CLOTHS, CUES, NEONS, WOODS, clothPalette, cueSwatch, neonSwatch, woodSwatch } from "./game/themes";
-import { Link, Matchmaker, Spectator, NET_VERSION, cleanCode, newRoomCode, postDaily, fetchDaily, myDeviceId, type Role, type DailyEntry } from "./game/net";
+import { Link, Matchmaker, Spectator, NET_VERSION, claimNick, nickKey, cleanCode, newRoomCode, postDaily, fetchDaily, myDeviceId, type Role, type DailyEntry } from "./game/net";
 import {
   ActionButton,
   BallIcon,
@@ -182,6 +182,51 @@ export default function App() {
   const nickOk = (v: string) => v.trim().length >= 2;
   const [nickDraft, setNickDraft] = useState("");
   const [nameDraft, setNameDraft] = useState(settings.name);
+  const [nickBusy, setNickBusy] = useState(false);
+  const [nickErr, setNickErr] = useState<"" | "taken" | "offline">("");
+  const [nameMsg, setNameMsg] = useState<"" | "taken" | "offline" | "saved">("");
+  // nickname yang sudah ada ternyata dipakai orang lain → wajib pilih nama baru
+  const [nickLost, setNickLost] = useState("");
+  const needNick = !nickOk(settings.name) || !!nickLost;
+  const NICK_OK_KEY = "biliar3d.nickok";
+  const markNick = (n: string) => { try { localStorage.setItem(NICK_OK_KEY, nickKey(n)); } catch { /* abaikan */ } };
+  const submitNick = async () => {
+    const n = nickDraft.trim().slice(0, 14);
+    if (!nickOk(n) || nickBusy) return;
+    engineRef.current?.audio();
+    setNickBusy(true); setNickErr("");
+    const r = await claimNick(n);
+    setNickBusy(false);
+    if (r === "taken") { setNickErr("taken"); return; }
+    // tanpa internet tetap boleh main; nama dicek ulang begitu tersambung
+    if (r === "ok") markNick(n); else { try { localStorage.removeItem(NICK_OK_KEY); } catch { /* abaikan */ } }
+    setNickLost(""); upd({ name: n });
+  };
+  // setiap aplikasi dibuka: perbarui klaim nickname; ulangi berkala bila belum tersambung
+  useEffect(() => {
+    let alive = true, tm = 0;
+    const check = async (tries: number) => {
+      const n = settingsRef.current.name.trim();
+      if (!alive || !nickOk(n)) return;
+      const r = await claimNick(n);
+      if (!alive || settingsRef.current.name.trim() !== n) return;
+      if (r === "ok") markNick(n);
+      else if (r === "taken") { setNickLost(n); setNickDraft(""); setNickErr(""); }
+      else if (tries < 20) tm = window.setTimeout(() => check(tries + 1), 30000);
+    };
+    tm = window.setTimeout(() => check(0), 2500);
+    return () => { alive = false; clearTimeout(tm); };
+  }, []);
+  const saveName = async () => {
+    const n = nameDraft.trim().slice(0, 14), old = settings.name;
+    if (!nickOk(n) || nickBusy) return;
+    if (nickKey(n) === nickKey(old)) { upd({ name: n }); setNameMsg("saved"); return; }
+    setNickBusy(true); setNameMsg("");
+    const r = await claimNick(n, old);
+    setNickBusy(false);
+    if (r === "ok") { markNick(n); upd({ name: n }); setNameMsg("saved"); }
+    else setNameMsg(r);
+  };
   useEffect(() => { setNameDraft(settings.name); }, [settings.name]);
   // ganti nickname: perbarui juga nama di papan skor harian hari ini (kalau sudah main)
   useEffect(() => {
@@ -721,12 +766,18 @@ export default function App() {
       <div className="grid gap-2.5 min-[600px]:grid-cols-[1fr_1.4fr]">
         <div>
           <FieldLabel>{t("onName")}</FieldLabel>
-          <input
-            className={`${inputCls} !py-1.5 !text-[14px]`} value={nameDraft} maxLength={14} placeholder={t("onNamePh")}
-            onChange={(e) => { const v = e.target.value; setNameDraft(v); if (nickOk(v)) upd({ name: v.trim().slice(0, 14) }); }}
-            onBlur={() => setNameDraft(settings.name)}
-          />
-          <p className={`mt-1 text-[10.5px] ${nickOk(nameDraft) ? "text-mute" : "text-[#f3b3ad]"}`}>{nickOk(nameDraft) ? t("nickHint") : t("nickShort")}</p>
+          <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); saveName(); }}>
+            <input
+              className={`${inputCls} min-w-0 flex-1 !py-1.5 !text-[14px]`} value={nameDraft} maxLength={14} placeholder={t("onNamePh")}
+              onChange={(e) => { setNameDraft(e.target.value); setNameMsg(""); }}
+            />
+            {nameDraft.trim() !== settings.name.trim() && (
+              <button type="submit" disabled={!nickOk(nameDraft) || nickBusy} className={`${pillGold} !h-auto disabled:opacity-40`}>{nickBusy ? "…" : t("nickSave")}</button>
+            )}
+          </form>
+          <p className={`mt-1 text-[10.5px] ${nameMsg === "taken" || nameMsg === "offline" || !nickOk(nameDraft) ? "text-[#f3b3ad]" : nameMsg === "saved" ? "text-[#8fd9b0]" : "text-mute"}`}>
+            {!nickOk(nameDraft) ? t("nickShort") : nickBusy ? t("nickChecking") : nameMsg === "taken" ? t("nickTaken") : nameMsg === "offline" ? t("nickOffline") : nameMsg === "saved" ? t("nickSaved") : t("nickHint")}
+          </p>
         </div>
         <div>
           <FieldLabel>{t("onMode")}</FieldLabel>
@@ -1333,7 +1384,7 @@ export default function App() {
   };
 
   backRef.current = () => {
-    if (!nickOk(settingsRef.current.name)) return false;
+    if (!nickOk(settingsRef.current.name) || nickLost) return false;
     if (video) { closeVideo(); return true; }
     if (board) { setBoard(null); return true; }
     if (rec) { stopRec(); return true; }
@@ -1792,31 +1843,34 @@ export default function App() {
         </div>
       )}
 
-      {!nickOk(settings.name) && (
+      {needNick && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-[radial-gradient(ellipse_at_center,rgba(6,9,8,.75),rgba(3,5,4,.95))] p-3" role="dialog" aria-modal="true" aria-label={t("nickTitle")}>
           <form
             className="glass rise relative flex w-full max-w-[400px] flex-col items-center gap-2.5 rounded-[22px] px-5 pb-4 pt-5 text-center"
-            onSubmit={(e) => { e.preventDefault(); if (nickOk(nickDraft)) { engineRef.current?.audio(); upd({ name: nickDraft.trim().slice(0, 14) }); } }}
+            onSubmit={(e) => { e.preventDefault(); submitNick(); }}
           >
             <span className="gold-rule" />
             <BallIcon n={8} size={40} />
-            <div className="font-display text-[22px] font-semibold text-gold-hi">{t("nickTitle")}</div>
-            <p className="text-[12px] leading-snug text-ivory/80">{t("nickDesc")}</p>
+            <div className="font-display text-[22px] font-semibold text-gold-hi">{nickLost ? t("nickLostTitle") : t("nickTitle")}</div>
+            <p className="text-[12px] leading-snug text-ivory/80">{nickLost ? t("nickLost", { n: nickLost }) : t("nickDesc")}</p>
             <input
               autoFocus
               className={`${inputCls} text-center !text-[17px] font-semibold`}
               value={nickDraft} maxLength={14} placeholder={t("onNamePh")} aria-label={t("onName")}
-              onChange={(e) => setNickDraft(e.target.value)}
+              onChange={(e) => { setNickDraft(e.target.value); setNickErr(""); }}
             />
+            <p className={`-mt-1 text-[11px] ${nickErr ? "text-[#f3b3ad]" : "text-mute"}`}>
+              {nickBusy ? t("nickChecking") : nickErr === "taken" ? t("nickTaken") : t("nickUnique")}
+            </p>
             <div className="w-full">
               <Segmented label={t("language")} value={settings.lang} options={LANGS.map((l) => ({ value: l.code, label: l.label }))} onChange={(lang) => upd({ lang })} />
             </div>
             <button
               type="submit"
-              disabled={!nickOk(nickDraft)}
+              disabled={!nickOk(nickDraft) || nickBusy}
               className="btn-gold mt-1 flex h-10 w-full cursor-pointer items-center justify-center rounded-full text-[14px] font-bold disabled:cursor-default disabled:opacity-40"
             >
-              {nickOk(nickDraft) ? t("nickBtn") : t("nickShort")}
+              {nickBusy ? t("nickChecking") : nickOk(nickDraft) ? t("nickBtn") : t("nickShort")}
             </button>
           </form>
         </div>

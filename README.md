@@ -48,7 +48,7 @@ atau duel online melawan teman maupun pemain acak.
 - Statistik lengkap: akurasi, rentetan terbaik, break snooker, rekor Time Attack, rating, progres karier, dan rentetan Tantangan Harian.
 
 ## Lainnya
-- **Nickname** yang diisi saat pertama membuka aplikasi dan dipakai di semua mode, dari lawan komputer sampai papan skor online.
+- **Nickname** yang diisi saat pertama membuka aplikasi dan dipakai di semua mode, dari lawan komputer sampai papan skor online. Setiap nickname unik, tidak ada dua pemain dengan nama yang sama.
 - Tersedia dalam bahasa **Indonesia**, **English**, dan **日本語**.
 - Efek suara yang mengikuti posisi kamera dan getaran yang terasa saat memukul.
 - **Musik latar** (Lounge, Chill, Neon) atau **musikmu sendiri** dari penyimpanan HP.
