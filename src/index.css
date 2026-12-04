@@ -49,14 +49,12 @@ canvas.game.gl {
 
 /* panel kaca */
 .glass {
-  background: linear-gradient(160deg, rgba(28, 36, 33, 0.9), rgba(11, 15, 14, 0.94));
+  background: linear-gradient(160deg, rgba(26, 34, 31, 0.97), rgba(11, 15, 14, 0.98));
   border: 1px solid rgba(255, 255, 255, 0.07);
   box-shadow:
     0 30px 80px rgba(0, 0, 0, 0.6),
     0 2px 0 rgba(255, 255, 255, 0.03) inset,
     0 0 0 1px rgba(0, 0, 0, 0.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
 }
 /* garis emas tipis di tepi atas panel */
 .gold-rule {

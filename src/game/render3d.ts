@@ -262,11 +262,11 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
   let tableKey = "", neonMats = [];
   function setTable(p) {
     // p: { rules, neon, cloth:{h,s}, woodStops, neonA, neonB, pockets, R, headX, footX, snl, colourIds }
-    const key = JSON.stringify([p.rules === "snooker" ? "s" : p.rules === "carom" ? "c" : "p", p.neon, p.cloth, p.woodStops, p.neon ? [p.neonA, p.neonB] : 0, p.R, quality, p.venue, p.crowd]);
+    const key = JSON.stringify([p.rules === "snooker" ? "s" : p.rules === "carom" ? "c" : "p", p.neon, p.cloth, p.woodStops, p.neon ? [p.neonA, p.neonB] : 0, p.R, quality, p.venue]);
     T = p;
     if (key === tableKey) return;
     tableKey = key;
-    disposeGroup(tableG); disposeGroup(lampG); neonMats = []; crowdG = null;
+    disposeGroup(tableG); disposeGroup(lampG); neonMats = [];
     const R = p.R, neon = p.neon;
     // lubang visual: snooker sedikit digeser keluar & diperbesar agar memotong rel seperti meja asli
     const PK = p.rules === "snooker"
@@ -587,7 +587,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
       spots.forEach((s) => { s.color.set(V2.lamp); s.intensity = 1.7e5 * V2.lampK; });
       hemi.color.set(V2.sky); hemi.groundColor.set(0x0a0908); hemi.intensity = V2.hemi;
       buildBackdrop(venue);
-      if (p.crowd) buildCrowd(venue);
+
     }
     buildEnv(clothAlb, neon, CY, MG, wood);
     applyQuality();
@@ -662,38 +662,6 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     m.position.y = -HB - HL + 750; tableG.add(m);
   }
   /** Penonton: siluet berdiri/duduk di sekeliling meja (hanya terlihat dari sudut miring). */
-  function personTex(kind, rim, seed) {
-    const c = mkCanvas(128, 256), x = c.getContext("2d"), r = rng(seed);
-    const body = `rgb(${10 + r() * 14},${10 + r() * 12},${12 + r() * 14})`;
-    x.fillStyle = body;
-    const sit = kind === 2;
-    const headY = sit ? 92 : 34, shoulderY = headY + 26, w = 44 + r() * 14;
-    x.beginPath(); x.arc(64, headY, 17, 0, TAU); x.fill();
-    x.beginPath(); x.roundRect(64 - w / 2, shoulderY, w, sit ? 90 : 118, 18); x.fill();
-    if (!sit) { x.fillRect(64 - w / 2 + 4, shoulderY + 100, w / 2 - 6, 96); x.fillRect(66, shoulderY + 100, w / 2 - 6, 96); }
-    else { x.fillRect(40, 190, 48, 12); x.fillRect(46, 200, 6, 56); x.fillRect(76, 200, 6, 56); }
-    if (kind === 1) { x.fillRect(64 + w / 2 - 6, shoulderY + 20, 8, 46); x.fillStyle = "rgba(255,190,90,.6)"; x.fillRect(64 + w / 2 - 8, shoulderY + 10, 10, 14); }
-    x.globalCompositeOperation = "source-atop"; // cahaya tepi dari lampu meja
-    const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, rim); g.addColorStop(0.35, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 256);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  }
-  let crowdG = null;
-  function buildCrowd(venue) {
-    crowdG = new THREE.Group(); tableG.add(crowdG);
-    const r = rng(4242), rim = (VENUES[venue] || VENUES.classic).rim, texs = [0, 1, 2, 0, 1].map((k, i) => personTex(k, rim, 11 + i * 7));
-    const spots2 = [];
-    for (let i = 0; i < 18; i++) {
-      const a = r() * TAU, dd = 170 + r() * 380;
-      const px = Math.cos(a) * (W / 2 + F + dd), pz = Math.sin(a) * (H / 2 + F + dd * 0.85);
-      if (spots2.some((q) => Math.hypot(q[0] - px, q[1] - pz) < 110)) continue;
-      spots2.push([px, pz]);
-      const k = Math.floor(r() * texs.length), sc = 300 + r() * 50;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texs[k], color: 0xdddddd, fog: true, depthWrite: true, alphaTest: 0.5 }));
-      sp.center.set(0.5, 0); sp.scale.set(sc / 2, sc, 1); sp.position.set(px, -HB - HL, pz);
-      crowdG.add(sp);
-    }
-  }
-
   const glowStrip = (() => {
     const c = mkCanvas(4, 64), x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 64);
     g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,1)"); g.addColorStop(1, "rgba(255,255,255,0)");
@@ -876,11 +844,80 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
   const flashPool = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(flashG, new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.visible = false; m.renderOrder = 3; fxG.add(m); return m; });
   const _c = new THREE.Color();
 
+  /* ====== Resolusi adaptif: jaga frame rate stabil di semua HP ====== */
+  // Batas piksel per kualitas (lebar × tinggi × rasio piksel²) supaya layar besar/dpr tinggi tidak membebani GPU.
+  const PX_BUDGET = { high: 2.0e6, med: 1.3e6, low: 0.8e6 };
+  let dyn = 1;            // skala resolusi dinamis (0.6 – 1)
+  let perf = 0;           // tingkat penghematan otomatis: 1 = bloom mati, 2 = bayangan ringan, 3 = tanpa bayangan
+  let emaDt = 16.7, slowT = 0, fastT = 0, lastRenderAt = 0, calmUntil = 0, ups = 0;
+  function targetPR() {
+    const cap = quality === "high" ? 1.75 : quality === "low" ? 1 : 1.4;
+    const budget = Math.sqrt(PX_BUDGET[quality] / Math.max(1, V.cw * V.ch));
+    return Math.max(0.5, Math.min(V.dpr, cap, budget) * dyn);
+  }
+  function applySize() {
+    renderer.setPixelRatio(targetPR());
+    renderer.setSize(V.cw, V.ch, false);
+    sizeComposer();
+    lastSig = ""; forceShadow = true;
+  }
+  function sizeComposer() {
+    if (!composer) return;
+    const pr = renderer.getPixelRatio();
+    composer.setPixelRatio(pr); composer.setSize(V.cw, V.ch);
+    // bloom dihitung di setengah resolusi: hasil hampir sama, beban GPU ~4× lebih ringan
+    bloom.setSize(Math.round(V.cw * pr / 2), Math.round(V.ch * pr / 2));
+  }
+  function applyPerf() {
+    if (perf >= 1 && composer) { composer.dispose(); composer = null; bloom = null; }
+    spots.forEach((sp, i) => {
+      sp.castShadow = quality !== "low" && (perf < 2 || i === 1) && perf < 3;
+      const sz = perf >= 2 ? 512 : quality === "high" ? 1024 : 512;
+      if (sp.shadow.mapSize.x !== sz) { sp.shadow.mapSize.set(sz, sz); if (sp.shadow.map) { sp.shadow.map.dispose(); sp.shadow.map = null; } }
+    });
+    renderer.shadowMap.enabled = quality !== "low" && perf < 3;
+    scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => (m.needsUpdate = true)); } });
+    lastSig = ""; forceShadow = true;
+  }
+  // tingkat yang sudah dipelajari disimpan per kualitas, jadi saat aplikasi dibuka lagi langsung lancar
+  const PERF_KEY = "biliar3d.perf";
+  function loadPerf() {
+    try { const o = JSON.parse(localStorage.getItem(PERF_KEY) || "{}")[quality]; if (o) { dyn = Math.max(0.6, Math.min(1, +o.d || 1)); perf = Math.max(0, Math.min(3, o.p | 0)); } else { dyn = 1; perf = 0; } } catch { dyn = 1; perf = 0; }
+  }
+  function savePerf() {
+    try { const all = JSON.parse(localStorage.getItem(PERF_KEY) || "{}"); all[quality] = { d: dyn, p: perf }; localStorage.setItem(PERF_KEY, JSON.stringify(all)); } catch { /* abaikan */ }
+  }
+  loadPerf();
+  function degrade(now) {
+    if (dyn > 0.62) { dyn = Math.max(0.6, +(dyn - (emaDt > 35 ? 0.2 : 0.13)).toFixed(2)); applySize(); }
+    else if (perf < 3) { perf++; applyPerf(); }
+    else return;
+    savePerf();
+    calmUntil = now + 2500; emaDt = 16.7;
+  }
+  function upgrade(now) {
+    if (dyn >= 1 || ups >= 3) return;
+    dyn = Math.min(1, +(dyn + 0.1).toFixed(2)); ups++; applySize(); savePerf();
+    calmUntil = now + 2500; emaDt = 16.7;
+  }
+  function perfTick(now, rendered) {
+    if (rendered && lastRenderAt && now - lastRenderAt < 1500 && now > calmUntil) {
+      const d = now - lastRenderAt;
+      emaDt += (Math.min(d, 250) - emaDt) * (d > 60 ? 0.25 : 0.06); // HP yang sangat lambat langsung terdeteksi
+      if (emaDt > 21.5) { slowT += d; fastT = 0; }
+      else if (emaDt < 17.6) { fastT += d; slowT = 0; }
+      else slowT = Math.max(0, slowT - d * 0.5);
+      if (slowT > 1200) { slowT = 0; degrade(now); }
+      else if (fastT > 9000) { fastT = 0; upgrade(now); }
+    }
+    lastRenderAt = rendered ? now : 0;
+  }
+
   /* ====== Bloom (hanya kualitas Tinggi) ====== */
   let composer = null, bloom = null;
   function setupComposer() {
     if (composer) { composer.dispose(); composer = null; bloom = null; }
-    if (quality !== "high") return;
+    if (quality !== "high" || perf >= 1) return;
     const pr = renderer.getPixelRatio();
     const rt = new THREE.WebGLRenderTarget(Math.round(V.cw * pr), Math.round(V.ch * pr), { type: THREE.HalfFloatType, samples: 4 });
     composer = new EffectComposer(renderer, rt);
@@ -888,7 +925,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     bloom = new UnrealBloomPass(new THREE.Vector2(V.cw, V.ch), 0.3, 0.45, 0.92);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
-    composer.setPixelRatio(pr); composer.setSize(V.cw, V.ch);
+    sizeComposer();
     tuneBloom();
   }
   function tuneBloom() {
@@ -899,28 +936,22 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
 
   /* ====== Kualitas ====== */
   function applyQuality() {
-    const hi = quality === "high", lo = quality === "low";
-    renderer.shadowMap.enabled = !lo;
-    spots.forEach((s) => {
-      s.castShadow = !lo;
-      const sz = hi ? 1024 : 512;
-      if (s.shadow.mapSize.x !== sz) { s.shadow.mapSize.set(sz, sz); if (s.shadow.map) { s.shadow.map.dispose(); s.shadow.map = null; } }
-    });
-    renderer.setPixelRatio(Math.min(V.dpr, hi ? 2 : lo ? 1 : 1.5));
+    renderer.setPixelRatio(targetPR());
     renderer.setSize(V.cw, V.ch, false);
     setupComposer();
-    scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => (m.needsUpdate = true)); } });
+    applyPerf();
   }
-  function setQuality(q: Quality) { if (q === quality) return; quality = q; tableKey = ""; if (T) setTable(T); else applyQuality(); }
+  // ganti kualitas manual: mulai lagi dari resolusi penuh & semua efek, penyesuaian otomatis berjalan ulang
+  function setQuality(q: Quality) { if (q === quality) return; quality = q; loadPerf(); ups = 0; tableKey = ""; if (T) setTable(T); else applyQuality(); }
 
   /* ====== Kamera ====== */
   function resize(L) {
     V = { cw: L.cw, ch: L.ch, dpr: L.dpr, s: L.s, ox: L.ox, oy: L.oy, view: L.view };
-    renderer.setPixelRatio(Math.min(V.dpr, quality === "high" ? 2 : quality === "low" ? 1 : 1.5));
+    renderer.setPixelRatio(targetPR());
     renderer.setSize(V.cw, V.ch, false);
     camera.aspect = V.cw / V.ch;
     updateCamera();
-    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(V.cw, V.ch); }
+    sizeComposer();
     lastSig = ""; forceShadow = true;
   }
   const tanH = Math.tan((FOV * Math.PI) / 360);
@@ -990,12 +1021,6 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     zoneDisc.visible = zoneRing.visible = !!(mk && mk.zone);
     if (mk && mk.zone) { for (const m of [zoneDisc, zoneRing]) { m.position.set(mk.zone.x - W / 2, 0.25, mk.zone.y - H / 2); m.scale.setScalar(mk.zone.r); } }
     avoidPool.forEach((m, i) => { const b = mk && mk.avoid[i]; m.visible = !!b; if (b) { m.position.set(b.x - W / 2, 0.28, b.y - H / 2); m.scale.setScalar(ballR * 1.9); } });
-    if (crowdG) {
-      const dy = (camera.matrixWorld.elements[9] || 0); crowdG.visible = Math.abs(dy) < 0.86;
-      // penonton di sisi kamera (antara kamera dan meja) disembunyikan agar tidak menutupi meja
-      const cx = camera.position.x, cz = camera.position.z, cl = Math.hypot(cx, cz) || 1;
-      for (const sp of crowdG.children) { const pl = Math.hypot(sp.position.x, sp.position.z) || 1; sp.visible = (sp.position.x * cx + sp.position.z * cz) / (pl * cl) < 0.25; }
-    }
     for (const s of fr.sinking) {
       const e = clamp(s.t / 0.42, 0, 1), em = 1 - Math.pow(1 - Math.min(1, e * 1.6), 2), drop = smooth(0.35, 1, e);
       const b = view[s.n] || { M: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
@@ -1088,7 +1113,9 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     if (ghostRing.visible) sig += "gh" + q(ghostRing.position.x) + q(ghostRing.position.z);
     if (bihRing.visible || np > 0 || nf || fr.sinking.length) sig += "anim" + now;
     if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = objSig !== lastObjSig || forceShadow;
-    if (sig !== lastSig || forceShadow) { if (composer) composer.render(); else renderer.render(scene, camera); lastSig = sig; }
+    const draw = sig !== lastSig || forceShadow;
+    if (draw) { if (composer) composer.render(); else renderer.render(scene, camera); lastSig = sig; }
+    perfTick(performance.now(), draw);
     lastObjSig = objSig; forceShadow = false;
     lastT = now;
   }
@@ -1096,6 +1123,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
   return {
     canvas: glc, setTable, setBalls, setCue, setQuality, resize, setCamera, project, toTable, fitView, render,
     get quality() { return quality; },
+    perfInfo: () => ({ dyn, perf, pr: renderer.getPixelRatio(), ema: +emaDt.toFixed(1), bloom: !!composer }),
     info: () => renderer.info,
     dispose() { if (composer) composer.dispose(); disposeGroup(tableG); disposeGroup(ballG); renderer.dispose(); if (envRT) envRT.dispose(); pmrem.dispose(); },
   };

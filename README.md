@@ -30,8 +30,9 @@ atau duel online melawan teman maupun pemain acak.
 - Meja kayu berpernis, kain felt bertekstur, lubang berkedalaman, dan tiga lampu gantung.
 - Bola mengilap yang memantulkan cahaya lampu, bayangan lembut, dan efek kilau (bloom).
 - Kamera **Atas**, **3D Miring**, **Belakang Stik**, dan **Bebas** (cubit untuk zoom, putar dengan dua jari).
-- **Replay sinematik** dengan gerak lambat saat bola hampir masuk, dan bisa **direkam jadi video** untuk disimpan ke galeri atau dibagikan.
-- **Suasana ruangan**: Klasik, Bar, Mewah, dan Rooftop, lengkap dengan penonton yang bertepuk tangan saat pukulan bagus.
+- **Replay sinematik** dengan gerak lambat saat bola hampir masuk, dan bisa **direkam jadi video** (dari sodokan sampai bola masuk) untuk disimpan ke galeri atau dibagikan.
+- **Suasana ruangan**: Klasik, Bar, Mewah, dan Rooftop, dengan sorakan penonton saat pukulan bagus.
+- **Selalu lancar**: resolusi dan efek menyesuaikan kemampuan HP secara otomatis, jadi grafik Tinggi tetap mulus.
 - Tiga tingkat kualitas grafis (Tinggi, Sedang, Hemat) supaya lancar di HP apa pun.
 
 ## Teknik pukulan
@@ -51,3 +52,4 @@ atau duel online melawan teman maupun pemain acak.
 - Efek suara yang mengikuti posisi kamera dan getaran yang terasa saat memukul.
 - **Musik latar** (Lounge, Chill, Neon) atau **musikmu sendiri** dari penyimpanan HP.
 - Efek suara, suara penonton, dan musik masing-masing bisa diatur volumenya atau dimatikan.
+- Menu ringkas dengan navigasi di samping, nyaman dipakai di layar HP landscape.

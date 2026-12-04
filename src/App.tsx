@@ -29,7 +29,7 @@ import {
   Segmented,
   Stat,
   Swatch,
-  Tabs,
+  NavIcon,
   Tile,
   Toggle,
 } from "./ui";
@@ -118,18 +118,22 @@ const MODES: { id: string; opp: boolean }[] = [
   { id: "8ball", opp: true },
   { id: "9ball", opp: true },
   { id: "snooker", opp: true },
+  { id: "carom", opp: true },
   { id: "neon", opp: true },
+  { id: "career", opp: false },
   { id: "tournament", opp: false },
   { id: "trick", opp: false },
   { id: "time", opp: false },
   { id: "practice", opp: false },
-  { id: "carom", opp: true },
-  { id: "career", opp: false },
 ];
 
 const overlay =
-  "fixed inset-0 z-10 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,rgba(6,9,8,.55),rgba(3,5,4,.88))] p-2.5 backdrop-blur-[3px]";
-const card = "glass relative rounded-[26px]";
+  "fixed inset-0 z-10 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,rgba(6,9,8,.55),rgba(3,5,4,.88))] p-2.5";
+const card = "glass relative rounded-[22px]";
+const menuOverlay =
+  "fixed inset-0 z-10 flex items-center justify-center bg-black/35 px-[max(10px,env(safe-area-inset-left))] py-[max(8px,env(safe-area-inset-top))]";
+const pillGold = "btn-gold flex h-8 cursor-pointer touch-manipulation items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-bold active:scale-95";
+const pillGhost = "btn-ghost flex h-8 cursor-pointer touch-manipulation items-center rounded-full px-3 text-[12px] font-semibold active:scale-95";
 const topBase = "calc(env(safe-area-inset-top, 0px) + clamp(46px, 15dvh, 66px) + 8px)";
 const rightPos = "calc(env(safe-area-inset-right, 0px) + 8px)";
 
@@ -551,12 +555,14 @@ export default function App() {
     };
     recRef.current = mr;
     mr.start(250); setRec(true);
-    window.setTimeout(stopRec, Math.min(90, dur * 3 + 3) * 1000);
+    // mulai putar tepat setelah perekam siap: video dimulai dari sodokan stik
+    window.setTimeout(() => e.replayGo(), 180);
+    window.setTimeout(stopRec, Math.min(90, dur + 2) * 1000);
   };
   // berhenti merekam saat replay selesai / ditutup
   useEffect(() => {
     if (!rec) return;
-    if (!st?.replaying || st.rprog >= 1) { const tm = window.setTimeout(stopRec, 450); return () => clearTimeout(tm); }
+    if (!st?.replaying || st.rprog >= 1) { const tm = window.setTimeout(stopRec, 300); return () => clearTimeout(tm); }
   }, [rec, st?.replaying, st?.rprog]);
   const closeVideo = () => { if (video) URL.revokeObjectURL(video.url); setVideo(null); };
   const blobB64 = (b: Blob) => new Promise<string>((res, rej) => {
@@ -698,64 +704,63 @@ export default function App() {
   /* ---------------- Konten tiap tab ---------------- */
   const inputCls = "w-full rounded-xl border border-white/12 bg-black/35 px-3 py-2 text-[15px] text-ivory placeholder:text-white/30 outline-none focus:border-gold/70 [-webkit-user-select:text] [user-select:text]";
   const onlinePanel = (
-    <div className="flex flex-col gap-3">
-      <div>
-        <FieldLabel>{t("onName")}</FieldLabel>
-        <input className={inputCls} value={settings.name} maxLength={14} placeholder={t("onNamePh")} onChange={(e) => upd({ name: e.target.value })} />
+    <div className="flex flex-col gap-2.5">
+      <div className="grid gap-2.5 min-[600px]:grid-cols-[1fr_1.4fr]">
+        <div>
+          <FieldLabel>{t("onName")}</FieldLabel>
+          <input className={`${inputCls} !py-1.5 !text-[14px]`} value={settings.name} maxLength={14} placeholder={t("onNamePh")} onChange={(e) => upd({ name: e.target.value })} />
+        </div>
+        <div>
+          <FieldLabel>{t("onMode")}</FieldLabel>
+          <Segmented label={t("onMode")} value={onMode} options={ONLINE_MODES.map((m) => ({ value: m as string, label: td("m_" + m) }))} onChange={(v) => click(() => setOnMode(v))()} />
+        </div>
       </div>
-      <div>
-        <FieldLabel>{t("onMode")}</FieldLabel>
-        <Segmented label={t("onMode")} value={onMode} options={ONLINE_MODES.map((m) => ({ value: m as string, label: td("m_" + m) }))} onChange={(v) => click(() => setOnMode(v))()} />
-      </div>
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gold/40 bg-gold/[.07] p-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-gold/40 bg-gold/[.07] px-3 py-2.5">
         <div className="min-w-[180px] flex-1">
-          <div className="font-display text-[17px] font-semibold text-gold-hi">⚡ {t("mmTitle")}</div>
-          <div className="text-[12px] text-ivory/75">{t("mmDesc")}</div>
-          <div className="mt-1 text-[12px] font-semibold text-gold">
-            🏅 {t("ranked")}: {t("rating", { r: store.profile.rating, tier: td("tier_" + store.tierOf()) })} · {store.profile.ranked.w}–{store.profile.ranked.l}
+          <div className="font-display text-[15.5px] font-semibold text-gold-hi">⚡ {t("mmTitle")}</div>
+          <div className="text-[11px] leading-snug text-ivory/75">{t("mmDesc")}</div>
+          <div className="mt-0.5 text-[11.5px] font-semibold text-gold">
+            🏅 {t("rating", { r: store.profile.rating, tier: td("tier_" + store.tierOf()) })} · {store.profile.ranked.w}–{store.profile.ranked.l}
           </div>
         </div>
-        <div className="w-full min-[560px]:w-[220px]">
+        <div className="w-full min-[560px]:w-[190px]">
           <ActionButton variant="gold" onClick={click(() => { goFullscreen(); startSearch(onMode); })}>{t("mmBtn")}</ActionButton>
         </div>
       </div>
-      <div className="grid gap-3 min-[640px]:grid-cols-2">
-        <div className="flex flex-col gap-2 rounded-2xl border border-white/[.07] bg-black/25 p-3">
-          <div className="font-display text-[16px] font-semibold text-ivory">{t("onCreate")}</div>
-          <p className="text-[11.5px] text-mute">{td("m_" + onMode)}</p>
+      <div className="grid gap-2 min-[640px]:grid-cols-3">
+        <div className="flex flex-col gap-1.5 rounded-2xl border border-white/[.07] bg-black/25 p-2.5">
+          <div className="font-display text-[14.5px] font-semibold text-ivory">{t("onCreate")}</div>
+          <p className="flex-1 text-[11px] text-mute">{td("m_" + onMode)}</p>
           <ActionButton variant="green" onClick={click(createRoom)}>{t("onCreateBtn")}</ActionButton>
         </div>
-        <div className="flex flex-col gap-2 rounded-2xl border border-white/[.07] bg-black/25 p-3">
-          <div className="font-display text-[16px] font-semibold text-ivory">{t("onJoin")}</div>
+        <div className="flex flex-col gap-1.5 rounded-2xl border border-white/[.07] bg-black/25 p-2.5">
+          <div className="font-display text-[14.5px] font-semibold text-ivory">{t("onJoin")}</div>
           <input
-            className={`${inputCls} text-center font-mono text-[22px] font-bold tracking-[.45em] uppercase`}
+            className={`${inputCls} !py-1 text-center font-mono !text-[18px] font-bold tracking-[.4em] uppercase`}
             value={joinCode} maxLength={4} placeholder={t("onJoinPh")} autoCapitalize="characters" autoCorrect="off" spellCheck={false}
             onChange={(e) => setJoinCode(cleanCode(e.target.value))}
             onKeyDown={(e) => { if (e.key === "Enter") click(joinRoom)(); }}
           />
           <ActionButton variant="green" onClick={click(joinRoom)}>{t("onJoinBtn")}</ActionButton>
         </div>
-      </div>
-      <div className="flex flex-col gap-2 rounded-2xl border border-white/[.07] bg-black/25 p-3">
-        <div className="font-display text-[16px] font-semibold text-ivory">👀 {t("watch")}</div>
-        <p className="text-[11.5px] text-mute">{t("watchDesc")}</p>
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-1.5 rounded-2xl border border-white/[.07] bg-black/25 p-2.5">
+          <div className="font-display text-[14.5px] font-semibold text-ivory">👀 {t("watch")}</div>
           <input
-            className={`${inputCls} min-w-0 flex-1 text-center font-mono text-[18px] font-bold tracking-[.4em] uppercase`}
+            className={`${inputCls} !py-1 text-center font-mono !text-[18px] font-bold tracking-[.4em] uppercase`}
             value={watchCode} maxLength={4} placeholder={t("onJoinPh")} autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+            aria-label={t("watchDesc")}
             onChange={(e) => setWatchCode(cleanCode(e.target.value))}
             onKeyDown={(e) => { if (e.key === "Enter") click(startWatch)(); }}
           />
-          <div className="w-[120px] shrink-0"><ActionButton variant="ghost" onClick={click(startWatch)}>{t("watchBtn")}</ActionButton></div>
+          <ActionButton variant="ghost" onClick={click(startWatch)}>{t("watchBtn")}</ActionButton>
         </div>
       </div>
-      <p className="text-[11px] leading-relaxed text-mute">{t("onNote")}</p>
+      <p className="text-[10.5px] leading-relaxed text-mute">{t("onNote")}</p>
     </div>
   );
   const homeView = (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2.5">
       <div>
-        <FieldLabel>{t("opponent")}</FieldLabel>
         <Segmented
           label={t("opponent")}
           value={opp}
@@ -778,7 +783,7 @@ export default function App() {
         </div>
       )}
       {opp === "online" ? onlinePanel : (
-      <div className="grid grid-cols-2 gap-2 min-[700px]:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 min-[560px]:grid-cols-4 min-[700px]:grid-cols-5">
         {MODES.map((m) => (
           <Tile
             key={m.id}
@@ -839,24 +844,23 @@ export default function App() {
     return (
       <div className="flex flex-col gap-3">
         {/* Tantangan harian */}
-        <div className="rounded-2xl border border-gold/40 bg-gold/[.07] p-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="font-display text-[16px] font-semibold text-gold-hi">📅 {t("daily")}</div>
-              <p className="text-[11.5px] leading-snug text-mute">{t("dailyDesc")}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-gold/40 bg-gold/[.07] px-3 py-2.5">
+          <div className="min-w-[200px] flex-1">
+            <div className="flex items-center gap-2 font-display text-[15.5px] font-semibold text-gold-hi">
+              📅 {t("daily")}
+              {streak > 0 && <span className="rounded-full bg-black/35 px-2 py-px font-sans text-[10.5px] font-normal text-gold">🔥 {t("dailyStreak", { n: streak })}</span>}
             </div>
-            {streak > 0 && <span className="shrink-0 rounded-full bg-black/35 px-2 py-0.5 text-[11px] text-gold">🔥 {t("dailyStreak", { n: streak })}</span>}
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ivory/85">
+              {today ? t("dailyBest", { n: today.shots }) : t("dailyNone")} {condChips(dl.cond)}
+            </div>
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-ivory/85">
-            {today ? t("dailyBest", { n: today.shots }) : t("dailyNone")} {condChips(dl.cond)}
-          </div>
-          <div className="mt-2 flex gap-2">
-            <ActionButton variant="ghost" onClick={click(openBoard)}>🏆 {t("board")}</ActionButton>
-            <ActionButton variant="gold" icon={<PlayIcon className="text-[15px]" />} onClick={click(() => start("trick", { daily: true }))}>{t("dailyPlay")}</ActionButton>
+          <div className="flex shrink-0 gap-1.5">
+            <button className={pillGhost} onClick={click(openBoard)}>🏆 {t("board")}</button>
+            <button className={pillGold} onClick={click(() => start("trick", { daily: true }))}><PlayIcon className="text-[13px]" /> {t("dailyPlay")}</button>
           </div>
         </div>
 
-        <p className="text-[12px] text-mute">{t("trickIntro")} · <span className="text-gold">★ {stars}</span></p>
+        <p className="text-[11px] text-mute">{t("trickIntro")} · <span className="text-gold">★ {stars}</span></p>
         {WORLDS.map((w) => {
           const locked = stars < w.need, list = levelsOf(w.n);
           const got = list.reduce((a, x) => a + (store.profile.trick[x.l.id] || 0), 0);
@@ -865,11 +869,11 @@ export default function App() {
             <div key={w.n} className={`overflow-hidden rounded-2xl border ${locked ? "border-white/[.06] opacity-60" : "border-white/[.1]"} bg-black/20`}>
               <button
                 onClick={click(() => !locked && setOpenWorld(open ? 0 : w.n))}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-left touch-manipulation"
+                className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left touch-manipulation"
               >
-                <span className="min-w-0">
+                <span className="min-w-0 truncate">
                   <span className="label-caps text-gold">{t("world", { n: w.n })}</span>
-                  <span className="block truncate font-display text-[16px] font-semibold">{td("world" + w.n)}</span>
+                  <span className="ml-2 font-display text-[15px] font-semibold">{td("world" + w.n)}</span>
                 </span>
                 <span className="shrink-0 text-[12px] text-ivory/80">
                   {locked ? "🔒 " + t("worldLock", { n: w.need, s: stars }) : `★ ${got}/${list.length * 3} ${open ? "▴" : "▾"}`}
@@ -1019,15 +1023,15 @@ export default function App() {
     const recs = Object.entries(p.online).sort((a, b) => b[1].t - a[1].t).slice(0, 8);
     return (
       <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[.06] px-3 py-2.5">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-gold/60 bg-black/40 font-display text-[20px] font-bold text-gold-hi">{li.lv}</div>
+        <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[.06] px-3 py-2">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-gold/60 bg-black/40 font-display text-[20px] font-bold text-gold-hi">{li.lv}</div>
           <div className="min-w-0 flex-1">
             <div className="font-display text-[16px] font-semibold text-ivory">{t("lvl", { n: li.lv })}</div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#d7b46a] to-[#f1dca3]" style={{ width: `${Math.round(li.prog * 100)}%` }} /></div>
             <div className="mt-1 text-[10.5px] text-mute">{t("xpTo", { a: li.cur, b: li.need })}</div>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 min-[560px]:grid-cols-4">
+        <div className="grid grid-cols-3 gap-2 min-[560px]:grid-cols-4 min-[700px]:grid-cols-5">
           <Stat label={t("stGames")} value={tt.games} sub={fmtDur(tt.playMs)} />
           <Stat label={t("stWins")} value={tt.wins} sub={`${t("stLosses")} ${tt.losses} · ${win}`} />
           <Stat label={t("stShots")} value={tt.shots} sub={`${t("stAccuracy")} ${acc}`} />
@@ -1044,7 +1048,7 @@ export default function App() {
         </div>
         <div>
           <FieldLabel>{t("stModes")}</FieldLabel>
-          <div className="grid grid-cols-2 gap-1.5 min-[560px]:grid-cols-4">
+          <div className="grid grid-cols-3 gap-1.5 min-[560px]:grid-cols-4 min-[700px]:grid-cols-5">
             {MODES.map((m) => {
               const r = p.modes[m.id] || { played: 0, won: 0 };
               return (
@@ -1177,6 +1181,7 @@ export default function App() {
 
   const settingsView = (
     <div className="flex flex-col gap-3">
+      <div className="grid gap-3 min-[640px]:grid-cols-2">
       <div>
         <FieldLabel icon={<GlobeIcon className="text-[14px]" />}>{t("language")}</FieldLabel>
         <Segmented label={t("language")} value={settings.lang} options={LANGS.map((l) => ({ value: l.code, label: l.label }))} onChange={(lang) => click(() => upd({ lang }))()} />
@@ -1200,6 +1205,7 @@ export default function App() {
           onChange={(diff) => click(() => upd({ diff }))()}
         />
       </div>
+      </div>
       <div className="grid grid-cols-1 gap-2 min-[560px]:grid-cols-3">
         <Toggle label={t("guideLine")} checked={settings.guide} onChange={click(() => upd({ guide: !settings.guide }))} />
         <Toggle label={t("autoReplay")} checked={settings.autoReplay} onChange={click(() => upd({ autoReplay: !settings.autoReplay }))} />
@@ -1207,7 +1213,7 @@ export default function App() {
         <Toggle label={t("cine")} checked={settings.cine} onChange={click(() => upd({ cine: !settings.cine }))} />
         <Toggle label={t("vibe")} checked={settings.vibe} onChange={click(() => upd({ vibe: !settings.vibe }))} />
       </div>
-      <div className="flex flex-col gap-2 rounded-2xl border border-white/[.07] bg-black/20 p-3">
+      <div className="flex flex-col gap-2 rounded-2xl border border-white/[.07] bg-black/20 p-2.5">
         <FieldLabel>🔊 {t("audio")}</FieldLabel>
         {([
           ["sfxLbl", "sound", "sfxVol"],
@@ -1338,7 +1344,7 @@ export default function App() {
         aria-label={t("menuBtn")}
         title={t("menuBtn")}
         onClick={click(() => !over && setMenu(true))}
-        className="fixed z-5 grid h-10 w-10 cursor-pointer touch-manipulation place-items-center rounded-full border border-white/[.12] bg-[rgba(14,19,17,.66)] text-ivory/90 shadow-[0_4px_14px_rgba(0,0,0,.45),inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-md transition duration-200 hover:border-gold/60 hover:text-gold-hi active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+        className="fixed z-5 grid h-10 w-10 cursor-pointer touch-manipulation place-items-center rounded-full border border-white/[.12] bg-[rgba(14,19,17,.82)] text-ivory/90 shadow-[0_4px_14px_rgba(0,0,0,.45),inset_0_1px_0_rgba(255,255,255,.06)] transition duration-200 hover:border-gold/60 hover:text-gold-hi active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
         style={{
           top: "calc(env(safe-area-inset-top, 0px) + clamp(46px, 15dvh, 66px) / 2 - 20px)",
           right: rightPos,
@@ -1507,50 +1513,69 @@ export default function App() {
       )}
 
       {menu && (
-        <div className={overlay} role="dialog" aria-modal="true" aria-label={t("appTitle")}>
-          <div className={`rise flex max-h-[96dvh] w-full max-w-[880px] flex-col overflow-hidden ${card}`}>
+        <div className={menuOverlay} role="dialog" aria-modal="true" aria-label={t("appTitle")}>
+          <div className={`rise flex h-full max-h-[540px] w-full max-w-[min(800px,94vw)] overflow-hidden ${card}`}>
             <span className="gold-rule" />
-            <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b border-white/[.07] px-5 pt-3">
-              <h1 className="flex items-center gap-2.5 pb-2.5 font-display text-[24px] font-semibold leading-none tracking-[.01em] max-[420px]:text-xl">
-                <BallIcon n={8} size={30} />
-                <span className="bg-gradient-to-b from-[#fbf3dc] to-[#d7b46a] bg-clip-text text-transparent">{t("appTitle")}</span>
-              </h1>
-              <div className="max-w-full min-w-0">
-                <Tabs value={tab} options={tabs} onChange={(v) => click(() => setView(v))()} />
-              </div>
-            </div>
-
-            <div key={view} className="scroll-fade rise min-h-0 flex-1 overflow-y-auto px-5 py-4 [touch-action:pan-y]">
-              {(view === "trick" || view === "tour" || view === "career") && (
-                <button onClick={click(() => setView("home"))} className="mb-3 flex cursor-pointer items-center gap-1 text-[13px] font-semibold tracking-[.02em] text-gold hover:text-gold-hi">
-                  <PrevIcon className="text-[14px]" /> {t("back")} · {td("m_" + (view === "trick" ? "trick" : view === "career" ? "career" : "tournament"))}
-                </button>
-              )}
-              {body[view]}
-            </div>
-
-            {active && (
-              <div className="flex shrink-0 gap-2 border-t border-white/[.07] bg-black/20 px-5 py-3">
-                <ActionButton variant="ghost" icon={<PlayIcon className="text-[16px]" />} onClick={click(() => setMenu(false))}>
-                  {t("resume")}
-                </ActionButton>
-                {online?.role === "spectator" ? (
-                  <ActionButton variant="ghost" onClick={click(() => { leaveOnline(); setView("home"); })}>{t("onLeave")}</ActionButton>
-                ) : st?.rules === "editor" ? (
-                  <ActionButton variant="ghost" onClick={click(edExit)}>{t("edExit")}</ActionButton>
-                ) : (
-                  <ActionButton
-                    variant="ghost"
-                    onClick={click(() => {
-                      engineRef.current?.resign();
-                      if (st?.rules === "practice") { setActive(false); setView("home"); }
-                    })}
+            {/* navigasi samping: hemat ruang vertikal di layar landscape */}
+            <nav role="tablist" aria-label={t("appTitle")} className="flex w-[66px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-white/[.07] bg-black/25 py-2 [scrollbar-width:none]">
+              <div className="mb-1 grid h-9 place-items-center" title={t("appTitle")}><BallIcon n={8} size={28} /></div>
+              {tabs.map((o) => {
+                const on = tab === o.value;
+                return (
+                  <button
+                    key={o.value}
+                    role="tab"
+                    aria-selected={on}
+                    onClick={click(() => setView(o.value))}
+                    className={`flex w-[58px] shrink-0 cursor-pointer touch-manipulation flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[9.5px] font-semibold leading-tight transition duration-200 ${on ? "bg-gold/[.14] text-gold-hi" : "text-ivory/55 hover:text-ivory"}`}
                   >
-                    {solo ? t("endGame") : t("resign")}
-                  </ActionButton>
+                    <NavIcon id={o.value} className="text-[19px]" />
+                    <span className="w-full truncate text-center">{o.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex h-11 shrink-0 items-center gap-2 border-b border-white/[.07] pl-4 pr-2.5">
+                {view === "trick" || view === "tour" || view === "career" ? (
+                  <button onClick={click(() => setView("home"))} className="flex min-w-0 cursor-pointer items-center gap-1 text-[13px] font-semibold text-gold hover:text-gold-hi">
+                    <PrevIcon className="text-[14px]" /> <span className="truncate">{td("m_" + (view === "trick" ? "trick" : view === "career" ? "career" : "tournament"))}</span>
+                  </button>
+                ) : (
+                  <h1 className="truncate font-display text-[18px] font-semibold leading-none">
+                    <span className="bg-gradient-to-b from-[#fbf3dc] to-[#d7b46a] bg-clip-text text-transparent">{view === "home" ? t("appTitle") : tabs.find((x) => x.value === tab)?.label}</span>
+                  </h1>
                 )}
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                  {active && (
+                    <>
+                      {online?.role === "spectator" ? (
+                        <button className={pillGhost} onClick={click(() => { leaveOnline(); setView("home"); })}>{t("onLeave")}</button>
+                      ) : st?.rules === "editor" ? (
+                        <button className={pillGhost} onClick={click(edExit)}>{t("edExit")}</button>
+                      ) : (
+                        <button
+                          className={pillGhost}
+                          onClick={click(() => {
+                            engineRef.current?.resign();
+                            if (st?.rules === "practice") { setActive(false); setView("home"); }
+                          })}
+                        >
+                          {solo ? t("endGame") : t("resign")}
+                        </button>
+                      )}
+                      <button className={pillGold} onClick={click(() => setMenu(false))}>
+                        <PlayIcon className="text-[13px]" /> {t("resume")}
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-            )}
+              <div key={view} className="scroll-fade rise min-h-0 flex-1 overflow-y-auto px-4 py-3 [touch-action:pan-y]">
+                {body[view]}
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1643,7 +1668,7 @@ export default function App() {
       )}
 
       {mm && !online && (
-        <div className="fixed inset-0 z-[40] grid place-items-center bg-black/65 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[40] grid place-items-center bg-black/65 p-3" role="dialog" aria-modal="true">
           <div className="glass rise relative flex w-full max-w-[400px] flex-col items-center gap-2.5 rounded-[24px] px-5 pb-4 pt-5 text-center">
             <span className="gold-rule" />
             <div className="label-caps text-gold">⚡ {t("mmTitle")} · {td("m_" + mm.mode)}</div>
@@ -1661,7 +1686,7 @@ export default function App() {
       )}
 
       {online && online.status !== "playing" && (
-        <div className="fixed inset-0 z-[40] grid place-items-center bg-black/65 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[40] grid place-items-center bg-black/65 p-3" role="dialog" aria-modal="true">
           <div className="glass rise relative flex w-full max-w-[400px] flex-col items-center gap-2 rounded-[24px] px-5 pb-4 pt-5 text-center">
             <span className="gold-rule" />
             <div className="label-caps text-gold">{online.role === "spectator" ? "👀 " + t("watching") : online.mm ? t("mmTitle") : online.resuming ? t("resumeTitle") : online.role === "host" ? t("onRoomHost") : t("onRoomGuest")} · {td("m_" + online.mode)}</div>
@@ -1700,7 +1725,7 @@ export default function App() {
       )}
 
       {board && (
-        <div className="fixed inset-0 z-[46] grid place-items-center bg-black/65 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" onClick={() => setBoard(null)}>
+        <div className="fixed inset-0 z-[46] grid place-items-center bg-black/65 p-3" role="dialog" aria-modal="true" onClick={() => setBoard(null)}>
           <div className="glass rise relative flex max-h-[88dvh] w-full max-w-[400px] flex-col gap-2 rounded-[22px] p-4" onClick={(e) => e.stopPropagation()}>
             <span className="gold-rule" />
             <div className="flex items-center justify-between">
@@ -1732,7 +1757,7 @@ export default function App() {
       )}
 
       {video && (
-        <div className="fixed inset-0 z-[47] grid place-items-center bg-black/70 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[47] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true">
           <div className="glass rise relative flex w-full max-w-[520px] flex-col gap-2.5 rounded-[22px] p-4">
             <span className="gold-rule" />
             <div className="flex items-center justify-between">
@@ -1749,7 +1774,7 @@ export default function App() {
       )}
 
       {pending && (
-        <div className="fixed inset-0 z-[45] grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[45] grid place-items-center bg-black/60 p-4" role="dialog" aria-modal="true">
           <div className="glass rise relative w-full max-w-[360px] rounded-[22px] p-5">
             <span className="gold-rule" />
             <div className="mb-1.5 font-display text-[20px] font-semibold text-ivory">{t("cnfTitle")}</div>

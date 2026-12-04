@@ -79,6 +79,18 @@ export function BallIcon({ n, size = 28, className }: { n: number | "red" | "cue
 }
 
 /* Ikon mode permainan */
+/* ikon navigasi menu */
+export const NavIcon = ({ id, className }: { id: string; className?: string }) => {
+  switch (id) {
+    case "home": return svg(className, <><circle cx="12" cy="12" r="8.5" /><path d="M10 8.8l5 3.2-5 3.2z" fill="currentColor" /></>);
+    case "stats": return svg(className, <><path d="M4 20h16" /><path d="M7 20v-6M12 20V8M17 20v-9" strokeWidth="2.4" /></>);
+    case "custom": return svg(className, <><path d="M4 20l9.5-9.5" strokeWidth="2.2" /><circle cx="17" cy="7" r="3.2" /><path d="M14.5 4.5l5 5" /></>);
+    case "settings": return svg(className, <><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2" /><circle cx="12" cy="12" r="7" /></>);
+    case "help": return svg(className, <><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4" /><circle cx="12" cy="16.6" r=".6" fill="currentColor" /></>);
+    default: return null;
+  }
+};
+
 export function ModeIcon({ id, size = 26 }: { id: string; size?: number }) {
   const line = "text-gold";
   const s = { width: size, height: size };
@@ -130,7 +142,7 @@ export function ActionButton({
     <button
       onClick={onClick}
       className={cn(
-        "flex h-11 w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-full px-4 text-[14.5px] font-semibold tracking-[.02em] transition duration-200 active:scale-[.98] max-[420px]:h-10 max-[420px]:text-sm",
+        "flex h-10 w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-full px-4 text-[13.5px] font-semibold tracking-[.02em] transition duration-200 active:scale-[.98]",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold",
         variants[variant]
       )}
@@ -146,7 +158,7 @@ export function Segmented<T extends string | number>({
   label, value, options, onChange,
 }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-full border border-white/[.07] bg-black/35 p-1">
+    <div role="radiogroup" aria-label={label} className="flex gap-0.5 rounded-full border border-white/[.07] bg-black/35 p-[3px]">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -156,7 +168,7 @@ export function Segmented<T extends string | number>({
             aria-checked={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              "min-w-0 flex-1 cursor-pointer touch-manipulation truncate rounded-full px-3 py-2 text-[13px] font-medium transition duration-200",
+              "min-w-0 flex-1 cursor-pointer touch-manipulation truncate rounded-full px-2.5 py-1.5 text-[12.5px] font-medium transition duration-200",
               "focus-visible:outline-2 focus-visible:outline-gold",
               on ? "btn-gold font-semibold" : "text-ivory/70 hover:bg-white/[.06] hover:text-ivory"
             )}
@@ -176,7 +188,7 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
       role="switch"
       aria-checked={checked}
       onClick={onChange}
-      className="tile flex min-w-0 flex-1 cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-[13px] font-medium text-ivory transition focus-visible:outline-2 focus-visible:outline-gold"
+      className="tile flex min-w-0 flex-1 cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-[12.5px] font-medium text-ivory transition focus-visible:outline-2 focus-visible:outline-gold"
     >
       <span className="truncate">{label}</span>
       <span className={cn("relative h-[22px] w-10 shrink-0 rounded-full border transition-colors duration-200", checked ? "border-gold/60 bg-gold/35" : "border-white/15 bg-black/40")}>
@@ -193,7 +205,7 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
 
 /* ---------- Label kecil di atas kontrol ---------- */
 export function FieldLabel({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
-  return <div className="label-caps mb-2 flex items-center gap-1.5">{icon}{children}</div>;
+  return <div className="label-caps mb-1.5 flex items-center gap-1.5">{icon}{children}</div>;
 }
 
 /* ---------- Tab menu (garis bawah emas) ---------- */
@@ -232,16 +244,14 @@ export function Tile({
   return (
     <button
       onClick={onClick}
-      className="tile group relative flex min-w-0 cursor-pointer touch-manipulation items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition duration-200 hover:-translate-y-px active:scale-[.985] focus-visible:outline-2 focus-visible:outline-gold"
+      className="tile group relative flex min-w-0 cursor-pointer touch-manipulation flex-col items-center gap-1 rounded-2xl px-2 pb-2 pt-2.5 text-center transition duration-200 active:scale-[.97] focus-visible:outline-2 focus-visible:outline-gold"
     >
-      <span className="well grid h-11 w-11 shrink-0 place-items-center rounded-full transition duration-300 group-hover:scale-105" aria-hidden="true">
-        <ModeIcon id={id} />
+      <span className="well grid h-10 w-10 shrink-0 place-items-center rounded-full transition duration-300 group-hover:scale-105" aria-hidden="true">
+        <ModeIcon id={id} size={24} />
       </span>
-      <span className="min-w-0">
-        <span className="block truncate font-display text-[16px] font-semibold leading-tight text-ivory">{title}</span>
-        {desc && <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-mute">{desc}</span>}
-      </span>
-      {badge && <span className="btn-gold absolute right-2.5 top-2 rounded-full px-2 py-px text-[10px] font-bold">{badge}</span>}
+      <span className="block w-full truncate font-display text-[14.5px] font-semibold leading-tight text-ivory">{title}</span>
+      {desc && <span className="block w-full truncate text-[10.5px] leading-tight text-mute">{desc}</span>}
+      {badge && <span className="btn-gold absolute right-1.5 top-1.5 rounded-full px-1.5 py-px text-[9.5px] font-bold">{badge}</span>}
     </button>
   );
 }
@@ -274,9 +284,9 @@ export function Swatch({
 /* ---------- Kotak statistik ---------- */
 export function Stat({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
-    <div className="tile rounded-2xl px-3.5 py-2.5">
-      <div className="text-[10.5px] font-semibold uppercase tracking-[.12em] text-gold/80">{label}</div>
-      <div className="font-display text-[24px] font-semibold leading-tight text-ivory">{value}</div>
+    <div className="tile rounded-xl px-3 py-2">
+      <div className="truncate text-[10px] font-semibold uppercase tracking-[.12em] text-gold/80">{label}</div>
+      <div className="font-display text-[20px] font-semibold leading-tight text-ivory">{value}</div>
       {sub && <div className="text-[10.5px] text-mute">{sub}</div>}
     </div>
   );
@@ -292,7 +302,7 @@ export function RoundBtn({
       title={label}
       onClick={onClick}
       className={cn(
-        "grid h-10 w-10 cursor-pointer touch-manipulation place-items-center rounded-full border bg-[rgba(14,19,17,.66)] text-ivory/90 shadow-[0_4px_14px_rgba(0,0,0,.45),inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-md transition duration-200 hover:border-gold/60 hover:text-gold-hi active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold",
+        "grid h-10 w-10 cursor-pointer touch-manipulation place-items-center rounded-full border bg-[rgba(14,19,17,.82)] text-ivory/90 shadow-[0_4px_14px_rgba(0,0,0,.45),inset_0_1px_0_rgba(255,255,255,.06)] transition duration-200 hover:border-gold/60 hover:text-gold-hi active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold",
         active ? "border-gold/80 text-gold-hi" : "border-white/[.12]",
         className
       )}

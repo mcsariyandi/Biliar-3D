@@ -1,15 +1,20 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- 🧭 **Menu baru yang lebih ringkas** — navigasi pindah ke samping, semua mode muat dalam satu layar, dan tombol *Lanjutkan* selalu terlihat di atas.
+- ⚡ **Grafik Tinggi tetap lancar di semua HP** — resolusi dan efek menyesuaikan otomatis bila frame rate turun, lalu diingat untuk sesi berikutnya.
+- 🎬 **Video replay** kini direkam dari sodokan stik sampai bola terakhir masuk.
+- 🧍 Model penonton di sekitar meja dihapus agar meja lebih lega; sorakan penonton tetap ada dan bisa dimatikan.
+
+### Fitur v13
 - 🏆 **Karier** — 12 lawan dengan gaya main berbeda, dari pos ronda kampung sampai final dunia di Las Vegas.
-- 🎯 **Trick Shot 40 level** di 4 dunia yang terbuka dengan bintang, plus level bersyarat (wajib memantul, urut nomor, satu pukulan, bola terlarang, zona bola putih).
+- 🎯 **Trick Shot 40 level** di 4 dunia, plus level bersyarat (wajib memantul, urut nomor, satu pukulan, bola terlarang, zona bola putih).
 - 📅 **Tantangan Harian** dengan papan skor online dan rentetan harian.
 - 🛠️ **Editor Level** — buat level sendiri, uji, simpan, dan bagikan lewat kode.
 - ⚪ **Karambol 3 bantalan** — mode baru di meja tanpa lubang.
-- 🏅 **Peringkat online** — Main cepat kini memakai rating (Perunggu sampai Berlian) dan mencari lawan setara.
+- 🏅 **Peringkat online** — Main cepat memakai rating (Perunggu sampai Berlian) dan mencari lawan setara.
 - 👀 **Mode penonton** — tonton pertandingan teman lewat kode room.
-- 🎬 **Rekam replay jadi video**, lalu simpan ke galeri atau bagikan.
-- 🏙️ **Suasana ruangan** Klasik, Bar, Mewah, dan Rooftop, dengan penonton yang bereaksi.
+- 🏙️ **Suasana ruangan** Klasik, Bar, Mewah, dan Rooftop.
 - 🎵 **Musik latar** bawaan atau **musikmu sendiri** dari HP.
 - 🔊 Efek suara, penonton, dan musik masing-masing bisa diatur volumenya atau dimatikan.
 
@@ -18,4 +23,3 @@
 - Online lewat kode room atau main cepat, batas waktu 45 detik per giliran, emote, dan lanjut main setelah koneksi putus.
 - Massé, jump shot, dan garis pantulan bola putih.
 - Level & XP, 17 pencapaian, dan stik koleksi yang terbuka bertahap.
-- 11 mode permainan: 8-Ball, 9-Ball, Snooker, Karambol, Neon Pool, Karier, Turnamen, Trick Shot, Time Attack, Latihan, dan Online.

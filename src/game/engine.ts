@@ -83,7 +83,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
   }
   function layout() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cw = window.innerWidth, ch = window.innerHeight, ins = insets();
     cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
     const hudH = Math.max(46, Math.min(66, ch * 0.15));
@@ -112,7 +112,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     R3.setTable({
       rules, neon, cloth: { h: cl.h, s: cl.s }, woodStops: woodById(settings.wood).stops, neonA: nA(), neonB: nB(),
       pockets: POCKETS, R, headX: HEAD_X, footX: FOOT_X, snl: SNL, colourIds: SN.COLOUR_IDS,
-      venue: (career && career.venue) || settings.venue || "classic", crowd: settings.crowdOn !== false,
+      venue: (career && career.venue) || settings.venue || "classic",
     });
     R3.setBalls(rules, R, rules === "snooker" ? NB : rules === "carom" ? 3 : 16, neon);
     R3.setCue(neon ? neonCue() : cueById(settings.cue), neon, R);
@@ -386,6 +386,17 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     rp = { rec: replays[i], idx: i, t: 0, i0: 0, ev: 0, slow: 1, speed: rp ? rp.speed : 1, paused: false, view: rpView(), onEnd: onEnd || (rp && rp.onEnd) || pendingOpen, end: 0 };
     sinking = []; applyReplay(); camTouch(); notify(true);
     return true;
+  }
+  /** Panjang replay; saat direkam jadi video: dari sodokan sampai bola terakhir masuk (+ jeda singkat). */
+  function rpDur() {
+    if (!rp) return 0;
+    if (rp.clip) return rp.clip;
+    return rp.rec.t + 0.7;
+  }
+  function clipEnd(r) {
+    let last = -1;
+    for (const e of r.ev) if (e.k === "p") last = Math.max(last, e.t);
+    return last >= 0 ? Math.min(r.t + 0.3, last + 1.1) : Math.min(r.t + 0.3, 12);
   }
   function closeReplay(silent) {
     if (!rp) return;
@@ -1091,8 +1102,8 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     if (rp) {
       if (!rp.paused) {
         rp.t += fdt; replayEvents();
-        const dur = rp.rec.t + 0.7;
-        if (rp.t >= dur) { if (rp.onEnd) { closeReplay(); return; } rp.t = rp.rec.t; rp.paused = true; applyReplay(); }
+        const dur = rpDur();
+        if (rp.t >= dur) { if (rp.onEnd && !rp.clip) { closeReplay(); return; } rp.t = Math.min(dur, rp.rec.t); rp.paused = true; applyReplay(); }
       }
       applyReplay();
       return;
@@ -1543,7 +1554,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     }
     drawOverlayUI();
     if (rp) { // bilah kemajuan replay
-      const prog = clamp(rp.t / (rp.rec.t + 0.7), 0, 1), bx = L.view.x + 10, bw = L.view.w - 20, by = L.view.y + L.view.h - 8;
+      const prog = clamp(rp.t / rpDur(), 0, 1), bx = L.view.x + 10, bw = L.view.w - 20, by = L.view.y + L.view.h - 8;
       rr(ctx, bx, by, bw, 4, 2); ctx.fillStyle = "rgba(255,255,255,.15)"; ctx.fill();
       rr(ctx, bx, by, Math.max(4, bw * prog), 4, 2); ctx.fillStyle = "#ef4444"; ctx.fill();
     }
@@ -1684,7 +1695,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     const s = {
       active: gameActive, rules, solo, canReplay: replays.length > 0 && !menuOpen && !overOpen, replaying: !!rp, paused: rp ? rp.paused : false,
       speed: rp ? rp.speed : 1, ridx: rp ? rp.idx : replays.length - 1, rcount: replays.length,
-      rprog: rp ? Math.round(clamp(rp.t / (rp.rec.t + 0.7), 0, 1) * 50) / 50 : 0,
+      rprog: rp ? Math.round(clamp(rp.t / rpDur(), 0, 1) * 50) / 50 : 0,
       cam: camMode, tilt: +camT.tilt.toFixed(2), yaw: +camT.yaw.toFixed(2), zoom: +camT.zoom.toFixed(2),
     };
     const sg = JSON.stringify(s);
@@ -1728,7 +1739,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       Object.assign(settings, s);
       applyVol();
       if (!s.sound) sfx.roll(0);
-      if (old.cloth !== s.cloth || old.wood !== s.wood || old.na !== s.neonA || old.nb !== s.neonB || old.venue !== s.venue || old.crowd !== s.crowdOn) { buildTable(); }
+      if (old.cloth !== s.cloth || old.wood !== s.wood || old.na !== s.neonA || old.nb !== s.neonB || old.venue !== s.venue) { buildTable(); }
       else if (old.cue !== s.cue) buildTable();
       if (old.gfx !== s.gfx) R3.setQuality(s.gfx || "high");
     },
@@ -1746,7 +1757,13 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       editLayout = out; return out;
     },
     /* replay ke video: mulai ulang replay pada kecepatan 1× */
-    replayForRecord() { if (!rp) startReplay(null); if (!rp) return 0; rp.t = 0; rp.i0 = 0; rp.ev = 0; rp.paused = false; rp.speed = 1; sinking = []; notify(true); return rp.rec.t + 0.7; },
+    replayForRecord() {
+      if (!rp) startReplay(null); if (!rp) return 0;
+      rp.t = 0; rp.i0 = 0; rp.ev = 0; rp.paused = true; rp.speed = 1; rp.clip = clipEnd(rp.rec); sinking = []; trails = []; applyReplay(); notify(true);
+      return rp.clip / 0.35; // batas aman (gerak lambat sinematik memperpanjang durasi)
+    },
+    replayGo() { if (rp) { rp.paused = false; notify(true); } },
+    replayClipEnd() { if (rp) { rp.clip = 0; notify(true); } },
     audioStream: () => sfx.stream(),
     /** konteks audio + kanal musik (dipakai pemutar musik di App) */
     musicBus() { const c = sfx.init(); return c ? { ctx: c, out: sfx.music } : null; },
@@ -1778,7 +1795,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       snap: () => ({
         state, rules, cur, over: overOpen, net: net ? net.me : null, netQ: netQ.map((m) => m.t), link: net ? { rx: net.link.rx, seq: net.link.seq, out: net.link.out ? net.link.out.size : 0, peer: net.link.peerId } : null, remoteShot, players: players.map((p) => p.name || p.nk), active: gameActive, on: sn.on, brk: sn.brk, sudden: sn.sudden, timeLeft, modeScore, ballInHand,
         scores: players.map((p) => p.score), groups: players.map((p) => p.group), notice: notice && notice.text, trick: trick && { ...trick },
-        balls: balls.map((b) => b && { n: b.n, in: b.in, x: Math.round(b.x), y: Math.round(b.y) }), replays: replays.length, rp: !!rp,
+        balls: balls.map((b) => b && { n: b.n, in: b.in, x: Math.round(b.x), y: Math.round(b.y) }), replays: replays.length, rp: rp ? { t: +rp.t.toFixed(2), clip: rp.clip || 0, len: +rp.rec.t.toFixed(2), pots: rp.rec.ev.filter((e) => e.k === "p").map((e) => +e.t.toFixed(2)) } : false,
         cam: { ...cam }, camMode,
       }),
       force(fn: string) { if (fn === "stopAll") { for (const b of balls) if (b) { b.vx = b.vy = 0; } } if (fn === "clearTable") { for (const b of balls) if (b && b.n) b.in = false; } },
