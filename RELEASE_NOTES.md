@@ -1,6 +1,7 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- 🌐 **Versi web** — game juga bisa dimainkan lewat browser. Saat dibuka lewat link web, kamu bisa memilih memasang APK Android atau langsung main di browser.
 - ⬆️ **Pemberitahuan update otomatis** — saat versi baru rilis, muncul pop-up *Update sekarang* atau *Nanti*. Pilih Nanti, pop-up muncul lagi saat aplikasi dibuka berikutnya. Update langsung mengunduh APK terbaru dari GitHub.
 - 🏷️ **Nickname** — saat pertama membuka aplikasi kamu diminta mengisi nickname. Nama ini dipakai di semua mode (lawan komputer, turnamen, karier, papan skor harian, dan online), dan bisa diganti kapan saja di tab Online. **Nickname bersifat unik**: nama yang sudah dipakai pemain lain tidak bisa dipilih (huruf besar/kecil dan spasi dianggap sama).
 - 🧭 **Menu baru yang lebih ringkas** — navigasi pindah ke samping, semua mode muat dalam satu layar, dan tombol *Lanjutkan* selalu terlihat di atas.

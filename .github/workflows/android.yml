@@ -47,7 +47,10 @@ jobs:
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk "Biliar3D-v13.${{ github.run_number }}.apk"
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "Biliar3D-v13.${{ github.run_number }}.apk"
+          # nama tetap untuk link unduhan permanen: releases/latest/download/Biliar3D.apk
+          cp android/app/build/outputs/apk/release/app-release.apk Biliar3D.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -60,5 +63,7 @@ jobs:
           tag_name: v13.${{ github.run_number }}
           name: Biliar 3D v13.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          files: Biliar3D-*.apk
+          files: |
+            Biliar3D-*.apk
+            Biliar3D.apk
           body_path: RELEASE_NOTES.md

@@ -48,6 +48,7 @@ atau duel online melawan teman maupun pemain acak.
 - Statistik lengkap: akurasi, rentetan terbaik, break snooker, rekor Time Attack, rating, progres karier, dan rentetan Tantangan Harian.
 
 ## Lainnya
+- Bisa dimainkan **langsung di browser** atau dipasang sebagai **aplikasi Android**; saat membuka versi web, kamu bisa memilih salah satunya.
 - **Pemberitahuan update**: begitu versi baru rilis, aplikasi menawarkan update dan langsung mengunduh APK terbaru.
 - **Nickname** yang diisi saat pertama membuka aplikasi dan dipakai di semua mode, dari lawan komputer sampai papan skor online. Setiap nickname unik, tidak ada dua pemain dengan nama yang sama.
 - Tersedia dalam bahasa **Indonesia**, **English**, dan **日本語**.

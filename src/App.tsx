@@ -138,6 +138,9 @@ const topBase = "calc(env(safe-area-inset-top, 0px) + clamp(46px, 15dvh, 66px) +
 const rightPos = "calc(env(safe-area-inset-right, 0px) + 8px)";
 
 const REPO = "mcsariyandi/Biliar-3D";
+/** link unduhan permanen APK terbaru (aset bernama tetap di setiap rilis) */
+const APK_URL = `https://github.com/${REPO}/releases/latest/download/Biliar3D.apk`;
+const WEB_CHOICE_KEY = "biliar3d.webchoice";
 /** true bila versi a lebih baru dari b (mis. "13.9" > "13.8", "14.1" > "13.20") */
 function isNewer(a: string, b: string) {
   const x = a.split(".").map((v) => parseInt(v, 10) || 0), y = b.split(".").map((v) => parseInt(v, 10) || 0);
@@ -223,6 +226,22 @@ export default function App() {
     }, 2500);
     return () => { clearTimeout(tm); ctl.abort(); };
   }, []);
+  /* ---- Dibuka lewat web (mis. Vercel): tawarkan pasang APK atau main langsung di browser ---- */
+  const isAndroidUA = /Android/i.test(navigator.userAgent);
+  const [webChoice, setWebChoice] = useState(() => {
+    if ((window as any).AndroidBridge) return false;
+    const q = location.search;
+    if (/[?&]webchoice\b/.test(q)) return true;
+    if (/[?&]debug\b/.test(q)) return false;
+    try { if (localStorage.getItem(WEB_CHOICE_KEY) === "web") return false; } catch { /* abaikan */ }
+    return true;
+  });
+  const [webRemember, setWebRemember] = useState(false);
+  const [apkStarted, setApkStarted] = useState(false);
+  const chooseWeb = () => {
+    if (webRemember) { try { localStorage.setItem(WEB_CHOICE_KEY, "web"); } catch { /* abaikan */ } }
+    setWebChoice(false);
+  };
   const openExternal = (url: string) => {
     const br = (window as any).AndroidBridge;
     try { if (br?.openUrl && br.openUrl(url)) return; } catch { /* lanjut */ }
@@ -1436,6 +1455,7 @@ export default function App() {
   backRef.current = () => {
     if (!nickOk(settingsRef.current.name) || nickLost) return false;
     if (newVer) { setNewVer(null); return true; }
+    if (webChoice) { chooseWeb(); return true; }
     if (video) { closeVideo(); return true; }
     if (board) { setBoard(null); return true; }
     if (rec) { stopRec(); return true; }
@@ -1894,6 +1914,35 @@ export default function App() {
         </div>
       )}
 
+      {webChoice && (
+        <div className="fixed inset-0 z-[85] grid place-items-center bg-[radial-gradient(ellipse_at_center,rgba(6,9,8,.8),rgba(3,5,4,.96))] p-3" role="dialog" aria-modal="true" aria-label={t("wcTitle")}>
+          <div className="glass rise relative flex max-h-[96dvh] w-full max-w-[560px] flex-col gap-2.5 overflow-y-auto rounded-[22px] px-5 pb-4 pt-4">
+            <span className="gold-rule" />
+            <div className="flex items-center justify-center gap-2.5">
+              <BallIcon n={8} size={32} />
+              <div className="font-display text-[21px] font-semibold text-gold-hi">{t("wcTitle")}</div>
+            </div>
+            <div className="grid gap-2 min-[520px]:grid-cols-2">
+              <div className="flex flex-col gap-1.5 rounded-2xl border border-gold/40 bg-gold/[.07] p-3">
+                <div className="font-display text-[15.5px] font-semibold text-ivory">📱 {t("wcApp")}</div>
+                <p className="flex-1 text-[11.5px] leading-snug text-ivory/75">{isAndroidUA ? t("wcAppDesc") : t("wcAppOnly")}</p>
+                <ActionButton variant="gold" onClick={() => { window.location.href = APK_URL; setApkStarted(true); }}>⬇️ {t("wcApk")}</ActionButton>
+                {apkStarted && <p className="text-[11px] leading-snug text-[#8fd9b0]">{t("wcApkHint")}</p>}
+              </div>
+              <div className="flex flex-col gap-1.5 rounded-2xl border border-white/[.1] bg-black/25 p-3">
+                <div className="font-display text-[15.5px] font-semibold text-ivory">🌐 {t("wcWeb")}</div>
+                <p className="flex-1 text-[11.5px] leading-snug text-ivory/75">{t("wcWebDesc")}</p>
+                <ActionButton variant="green" onClick={() => { engineRef.current?.audio(); chooseWeb(); goFullscreen(); }}>▶ {t("wcPlay")}</ActionButton>
+              </div>
+            </div>
+            <label className="flex cursor-pointer items-center justify-center gap-2 text-[11.5px] text-ivory/70">
+              <input type="checkbox" checked={webRemember} onChange={(e) => setWebRemember(e.target.checked)} className="h-4 w-4 accent-[#d7b46a]" />
+              {t("wcRemember")}
+            </label>
+          </div>
+        </div>
+      )}
+
       {newVer && !needNick && (
         <div className="fixed inset-0 z-[75] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={t("updTitle")}>
           <div className="glass rise relative flex max-h-[92dvh] w-full max-w-[440px] flex-col gap-2 rounded-[22px] px-5 pb-4 pt-5">
@@ -1919,7 +1968,7 @@ export default function App() {
         </div>
       )}
 
-      {needNick && (
+      {needNick && !webChoice && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-[radial-gradient(ellipse_at_center,rgba(6,9,8,.75),rgba(3,5,4,.95))] p-3" role="dialog" aria-modal="true" aria-label={t("nickTitle")}>
           <form
             className="glass rise relative flex w-full max-w-[400px] flex-col items-center gap-2.5 rounded-[22px] px-5 pb-4 pt-5 text-center"
