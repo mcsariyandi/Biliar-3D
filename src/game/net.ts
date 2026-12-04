@@ -104,7 +104,7 @@ function deviceId() {
 }
 export type LinkEvents = {
   onMessage: (t: string, d: any) => void;
-  onSpec?: () => void;
+  onSpec?: (raw: string) => void;
   onStatus?: (s: { server: boolean; peer: boolean }) => void;
 };
 
@@ -127,13 +127,28 @@ export class Link {
     const mine = `${TOPIC}/${code}/${role}`, theirs = `${TOPIC}/${code}/${role === "host" ? "guest" : "host"}`;
     this.mine = mine;
     this.specTopic = `${TOPIC}/${code}/spec`;
-    this.conns = brokerList().map((u) => new MqttWs(u, role === "host" ? [theirs, this.specTopic] : [theirs], (t, p) => (t === this.specTopic ? this.ev.onSpec?.() : this.recv(p)), () => this.status()));
+    this.conns = brokerList().map((u) => new MqttWs(u, role === "host" ? [theirs, this.specTopic] : [theirs], (t, p) => (t === this.specTopic ? this.ev.onSpec?.(p) : this.recv(p)), () => this.status()));
     this.timers.push(window.setInterval(() => this.tick(), 700));
   }
   mine: string;
   specTopic: string;
+  /** Daftar pertandingan live (hanya host): pesan "retained" yang diperbarui berkala selama room dibuka. */
+  live: Record<string, unknown> | null = null;
+  liveT = 0;
+  setLive(d: Record<string, unknown> | null) {
+    if (!d) { if (this.live) this.pubLive(""); this.live = null; return; }
+    this.live = d; this.liveT = 0; this.pubLive();
+  }
+  private pubLive(raw?: string) {
+    const topic = `${TOPIC}/live/${this.code}`;
+    const body = raw ?? JSON.stringify({ ...this.live, t: Date.now(), v: NET_VERSION });
+    let ok = false;
+    for (const c of this.conns) ok = c.publish(topic, body, true) || ok;
+    if (ok && raw == null) this.liveT = Date.now();
+  }
   status() {
     const server = this.conns.some((c) => c.ready), peer = Date.now() - this.lastSeen < 7000;
+    if (server && !this.server && this.live) this.liveT = 0; // broker tersambung (lagi): umumkan ulang
     if (server !== this.server || peer !== this.peer) { this.server = server; this.peer = peer; this.ev.onStatus?.({ server, peer }); }
     if (server && this.out.size) this.flush();
   }
@@ -160,6 +175,7 @@ export class Link {
     if (this.closed) return;
     this.pub({ i: this.id, u: this.uid, s: 0, n: ++this.nonce, a: this.rx, t: "hb" });
     if (this.out.size) this.flush();
+    if (this.live && Date.now() - this.liveT > 20000) this.pubLive();
     this.status();
   }
   private recv(raw: string) {
@@ -198,7 +214,7 @@ export class Link {
   }
   close() {
     if (this.closed) return;
-    try { this.send("bye", null, false); } catch { /* abaikan */ }
+    try { this.send("bye", null, false); this.setLive(null); } catch { /* abaikan */ }
     this.closed = true;
     this.timers.forEach(clearInterval); clearTimeout(this.ackT);
     window.setTimeout(() => this.conns.forEach((c) => c.close()), 150);
@@ -287,7 +303,9 @@ export class Spectator {
   constructor(public code: string, public ev: { onMessage: (t: string, d: any, from: 0 | 1) => void; onStatus?: (server: boolean) => void }) {
     const host = `${TOPIC}/${code}/host`, guest = `${TOPIC}/${code}/guest`, spec = `${TOPIC}/${code}/spec`;
     this.conns = brokerList().map((u) => new MqttWs(u, [host, guest], (t, p) => this.recv(t === host ? 0 : 1, p), () => this.ev.onStatus?.(this.conns.some((c) => c.ready))));
-    const hello = () => { if (!this.synced) for (const c of this.conns) c.publish(spec, JSON.stringify({ t: "shello", i: this.id })); };
+    // sebelum tersinkron: minta gambaran meja tiap 2,5 dtk; sesudahnya: kabar "masih menonton" tiap ±10 dtk (untuk jumlah penonton)
+    let k = 0;
+    const hello = () => { if (this.synced && k++ % 4) return; for (const c of this.conns) c.publish(spec, JSON.stringify({ t: "shello", i: this.id, s: this.synced ? 1 : 0 })); };
     this.timer = window.setInterval(hello, 2500); window.setTimeout(hello, 600);
   }
   private recv(from: 0 | 1, raw: string) {
@@ -309,6 +327,38 @@ export class Spectator {
     if (h.size > 20) { const k = Math.min(...h.keys()); this.last.set(m.i, k - 1); } // lompati celah yang hilang
   }
   close() { clearInterval(this.timer); this.conns.forEach((c) => c.close()); }
+}
+
+/* ---------- Daftar pertandingan yang sedang berlangsung (untuk penonton) ---------- */
+export type LiveMatch = { code: string; mode: string; names: string[]; t: number; t0: number; w: number };
+const LIVE_MAX_AGE = 90000;
+/** Dengarkan daftar pertandingan live. Mengembalikan fungsi untuk berhenti. */
+export function watchLive(onList: (list: LiveMatch[], server: boolean) => void): () => void {
+  const got = new Map<string, LiveMatch>(), gone = new Map<string, number>();
+  let conns: MqttWs[] = [];
+  const emit = () => {
+    const now = Date.now();
+    const list = [...got.values()].filter((m) => Math.abs(now - m.t) < LIVE_MAX_AGE).sort((a, b) => b.w - a.w || b.t0 - a.t0);
+    onList(list.slice(0, 40), conns.some((c) => c.ready));
+  };
+  conns = brokerList().map((u) => new MqttWs(u, [`${TOPIC}/live/+`], (topic, p) => {
+    const code = cleanCode(topic.split("/").pop() || "");
+    if (code.length !== 4) return;
+    if (!p) { got.delete(code); gone.set(code, Date.now()); emit(); return; }
+    try {
+      const o = JSON.parse(p);
+      if (!o || o.v !== NET_VERSION || !Array.isArray(o.names)) return;
+      const t = Number(o.t) || 0;
+      if (t <= (gone.get(code) || 0) || t <= (got.get(code)?.t || 0)) return; // salinan lama dari broker lain
+      got.set(code, {
+        code, mode: String(o.mode || "8ball"), t, t0: Number(o.t0) || t, w: Math.max(0, Math.min(999, Number(o.w) || 0)),
+        names: o.names.slice(0, 2).map((n: unknown) => String(n || "?").slice(0, 14)),
+      });
+      emit();
+    } catch { /* abaikan */ }
+  }, () => emit()));
+  const iv = window.setInterval(emit, 5000);
+  return () => { clearInterval(iv); conns.forEach((c) => c.close()); };
 }
 
 /* ---------- Papan skor Tantangan Harian (pesan "retained" per pemain di broker) ---------- */

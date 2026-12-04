@@ -20,10 +20,11 @@ atau duel online melawan teman maupun pemain acak.
 ## Online
 - **Main cepat** — langsung dipasangkan dengan lawan acak yang sedang online di mode yang sama.
 - **Room dengan kode** — buat room, bagikan kode 4 huruf, teman tinggal bergabung. Bisa beda jaringan.
-- Batas waktu **45 detik** per giliran, **emote** untuk menyapa lawan, dan stik serta garis bidik lawan terlihat langsung.
+- **Chat dalam pertandingan** — ketik pesan bebas, pakai frasa cepat yang otomatis tampil dalam bahasa lawan, atau kirim emote. Kata kasar disensor otomatis, dan chat bisa dibisukan.
+- Batas waktu **45 detik** per giliran, dan stik serta garis bidik lawan terlihat langsung (tenaga pukulannya tetap rahasia).
 - **Lanjut main** — koneksi putus atau aplikasi tertutup? Buka lagi dan tekan *Lanjutkan*.
 - **Peringkat** — Main cepat memakai rating: naik dari Perunggu, Perak, Emas, Platinum, sampai Berlian. Lawan dicari yang rating-nya mirip.
-- **Mode penonton** — masukkan kode room teman untuk menonton pertandingannya secara langsung.
+- **Mode penonton** — pilih dari daftar pertandingan yang sedang berlangsung (nickname kedua pemain, mode, dan jumlah penonton), atau masukkan kode room teman. Penonton bisa membaca chat pemain, dan pemain melihat berapa orang yang sedang menonton. Tidak mau ditonton orang asing? Matikan *Tampilkan pertandinganku di daftar tonton*.
 - **Rekor** menang–kalah terhadap setiap lawan.
 
 ## Grafik & kamera

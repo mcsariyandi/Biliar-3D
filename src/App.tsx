@@ -7,7 +7,8 @@ import { Music, listTracks, addTracks, removeTrack, type Track, type MusicSrc } 
 import * as store from "./game/store";
 import { ROUND_KEYS, champion, newTournament, report, yourMatch, type TState } from "./game/tournament";
 import { CLOTHS, CUES, NEONS, WOODS, clothPalette, cueSwatch, neonSwatch, woodSwatch } from "./game/themes";
-import { Link, Matchmaker, Spectator, NET_VERSION, claimNick, nickKey, cleanCode, newRoomCode, postDaily, fetchDaily, myDeviceId, type Role, type DailyEntry } from "./game/net";
+import { Link, Matchmaker, Spectator, watchLive, NET_VERSION, claimNick, nickKey, cleanCode, newRoomCode, postDaily, fetchDaily, myDeviceId, type Role, type DailyEntry, type LiveMatch } from "./game/net";
+import { cleanChat, CHAT_MAX, QUICK_CHAT } from "./game/chat";
 import {
   ActionButton,
   BallIcon,
@@ -41,12 +42,12 @@ type Tab = "home" | "stats" | "custom" | "settings" | "help";
 type Opp = "cpu" | "two" | "online";
 type Online = {
   role: Role | "spectator"; code: string; mode: string; status: "lobby" | "playing" | "full" | "badver";
-  server: boolean; peer: boolean; peerName: string; waitAgain?: boolean; gid?: string; resuming?: boolean; mm?: boolean; oppRating?: number;
+  server: boolean; peer: boolean; peerName: string; waitAgain?: boolean; gid?: string; resuming?: boolean; mm?: boolean; oppRating?: number; viewers?: number;
 };
 const ONLINE_MODES = ["8ball", "9ball", "snooker"] as const;
 type AppSettings = Settings & {
   name: string; path: boolean; vibe: boolean; cine: boolean;
-  sfxVol: number; crowdOn: boolean; crowdVol: number; musicOn: boolean; musicVol: number; musicSrc: MusicSrc; venue: string;
+  sfxVol: number; crowdOn: boolean; crowdVol: number; musicOn: boolean; musicVol: number; musicSrc: MusicSrc; venue: string; listed: boolean;
 };
 type Session = {
   code: string; role: Role; mode: string; gid: string; first: number; gameNo: number;
@@ -68,7 +69,7 @@ const DEFAULTS = (): AppSettings => ({
   guide: true, sound: true, diff: 1, lang: detectLang(),
   cloth: "green", wood: "mahogany", cue: "classic", cam: "tilt", autoReplay: true, neonA: "#31e6ff", neonB: "#ff3df0",
   gfx: isTouch() ? "med" : "high", name: "", path: true, vibe: true, cine: true,
-  sfxVol: 1, crowdOn: true, crowdVol: 0.7, musicOn: true, musicVol: 0.35, musicSrc: "auto", venue: "classic",
+  sfxVol: 1, crowdOn: true, crowdVol: 0.7, musicOn: true, musicVol: 0.35, musicSrc: "auto", venue: "classic", listed: true,
 });
 
 function loadSettings(): AppSettings {
@@ -470,6 +471,8 @@ export default function App() {
     engineRef.current?.netDetach();
     setOnline(null); setEmoOpen(false);
     clearSession();
+    specSeen.current.clear(); liveT0.current = 0; peerPriv.current = false;
+    setChatLog([]); setChatOpen(false); setUnread(0); setChatPeek([]); setChatDraft("");
   };
   const enterGame = () => {
     setOnline((o) => o && { ...o, status: "playing", waitAgain: false, resuming: false });
@@ -490,6 +493,7 @@ export default function App() {
     link.send("start", { mode: o.mode, names, first, gid, gameNo: gameNo.current, snap: e.netSnapshot(), v: NET_VERSION });
     lastStart.current = { m: o.mode, o: {} };
     enterGame();
+    pubLive();
   };
   const startFrom = (d: any, sync: any) => {
     const e = engineRef.current, link = linkRef.current, o = onlineRef.current;
@@ -506,6 +510,7 @@ export default function App() {
     if (sync) e.netApplySync(sync);
     lastStart.current = { m: d.mode, o: {} };
     enterGame();
+    pubLive();
   };
   /** Status game kita untuk dicocokkan dengan lawan saat menyambung ulang. */
   const myGameState = (gid: string) => {
@@ -522,6 +527,7 @@ export default function App() {
   const onNet = (tp: string, d: any) => {
     const o = onlineRef.current, link = linkRef.current;
     if (!o || !link || tp === "specsync") return;
+    if ((tp === "join" || tp === "hello") && o.role === "host") peerPriv.current = !!d?.priv;
     if (tp === "join" && o.role === "host") {
       if (d?.v !== NET_VERSION) { link.send("badver", {}); return; }
       peerNameRef.current = String(d?.name || "").slice(0, 14);
@@ -551,10 +557,51 @@ export default function App() {
     else if (tp === "full" && o.role === "guest") setOnline((x) => x && { ...x, status: "full" });
     else if (tp === "badver") setOnline((x) => x && { ...x, status: "badver" });
     else if (tp === "emo") showEmote(o.role === "host" ? 1 : 0, Number(d?.i) || 0);
+    else if (tp === "chat") addChat(o.role === "host" ? 1 : 0, peerNameRef.current || t(o.role === "host" ? "p2" : "p1"), d, false);
+    else if (tp === "viewers") setViewers(Number(d?.n) || 0);
     else engineRef.current?.netMessage(tp, d);
   };
   const onNetRef = useRef(onNet);
   onNetRef.current = onNet;
+  /* ---- Daftar live & jumlah penonton (dikelola host) ---- */
+  const specSeen = useRef(new Map<string, number>());
+  const liveT0 = useRef(0);
+  const peerPriv = useRef(false);
+  const setViewers = (n: number) => {
+    n = Math.max(0, Math.min(999, Math.round(n)));
+    if (onlineRef.current) onlineRef.current = { ...onlineRef.current, viewers: n };
+    setOnline((x) => (x && x.viewers !== n ? { ...x, viewers: n } : x));
+  };
+  const viewerCount = () => {
+    const now = Date.now();
+    for (const [k, v] of specSeen.current) if (now - v > 26000) specSeen.current.delete(k);
+    return specSeen.current.size;
+  };
+  const pubLive = () => {
+    const o = onlineRef.current, link = linkRef.current;
+    if (!o || !link || o.role !== "host") return;
+    if (!settingsRef.current.listed || peerPriv.current || !o.peer || !engineRef.current?.netActive()) { link.setLive(null); return; }
+    if (!liveT0.current) liveT0.current = Date.now();
+    link.setLive({ mode: o.mode, names: namesRef.current, t0: liveT0.current, w: viewerCount() });
+  };
+  const countViewers = () => {
+    const o = onlineRef.current, link = linkRef.current;
+    if (!o || !link || o.role !== "host") return;
+    const n = viewerCount();
+    if (n === (o.viewers || 0)) return;
+    setViewers(n);
+    link.send("viewers", { n }, false); // lawan & penonton ikut tahu
+    pubLive();
+  };
+  const liveFns = useRef({ pubLive, countViewers });
+  liveFns.current = { pubLive, countViewers };
+  // penonton yang pergi tanpa pamit: hitung ulang berkala; ganti pengaturan "tampilkan di daftar" langsung berlaku
+  useEffect(() => {
+    if (online?.role !== "host" || online.status !== "playing") return;
+    liveFns.current.pubLive();
+    const iv = window.setInterval(() => liveFns.current.countViewers(), 5000);
+    return () => clearInterval(iv);
+  }, [online?.role, online?.status, settings.listed]);
   const openRoom = (role: Role, code: string, mode: string, resume?: Session, mmName?: string, oppRating?: number) => {
     leaveOnline();
     engineRef.current?.audio();
@@ -564,9 +611,12 @@ export default function App() {
     const link = new Link(code, role, {
       onMessage: (tp, d) => onNetRef.current(tp, d),
       // penonton baru minta status meja: host kirim gambaran lengkap (tidak andal, diulang sampai penonton tersinkron)
-      onSpec: () => {
+      onSpec: (raw) => {
         const e = engineRef.current, oo = onlineRef.current;
         if (!e?.netActive() || !oo || oo.role !== "host") return;
+        let m: any = null; try { m = JSON.parse(raw); } catch { /* abaikan */ }
+        if (m && typeof m.i === "string") { specSeen.current.set(m.i.slice(0, 16), Date.now()); countViewers(); }
+        if (m?.s) return; // penonton ini sudah tersinkron, hanya kabar "masih menonton"
         link.send("specsync", { gid: oo.gid, mode: oo.mode, names: namesRef.current, first: firstRef.current, st: e.netSyncState(), v: NET_VERSION }, false);
       },
       onStatus: (st) => {
@@ -574,10 +624,11 @@ export default function App() {
         setOnline((o) => o && { ...o, server: st.server, peer: st.peer });
         if (onlineRef.current) onlineRef.current = { ...onlineRef.current, server: st.server, peer: st.peer };
         engineRef.current?.netPeer(st.peer);
+        if (st.peer !== was) liveFns.current.pubLive(); // lawan putus/kembali: sembunyikan/tampilkan lagi di daftar live
         // lawan kembali setelah putus: cocokkan status game (yang versinya lebih baru / host jadi acuan)
         const e = engineRef.current, oo = onlineRef.current;
         if (st.peer && was === false && e?.netActive() && oo?.gid) {
-          link.send("hello", { gid: oo.gid, ver: e.netSyncState().ver || 0, active: true, name: myName(oo.role as Role), v: NET_VERSION });
+          link.send("hello", { gid: oo.gid, ver: e.netSyncState().ver || 0, active: true, name: myName(oo.role as Role), v: NET_VERSION, priv: !settingsRef.current.listed });
         }
       },
     });
@@ -588,8 +639,8 @@ export default function App() {
     setOnline(o);
     if (resume) {
       try { localStorage.setItem(SESSION_KEY, JSON.stringify(resume)); } catch { /* abaikan */ }
-      link.send("hello", { gid: resume.gid, ver: resume.st?.ver || 0, active: false, name: myName(role), v: NET_VERSION });
-    } else if (role === "guest") link.send("join", { name: myName("guest"), v: NET_VERSION });
+      link.send("hello", { gid: resume.gid, ver: resume.st?.ver || 0, active: false, name: myName(role), v: NET_VERSION, priv: !settingsRef.current.listed });
+    } else if (role === "guest") link.send("join", { name: myName("guest"), v: NET_VERSION, priv: !settingsRef.current.listed });
   };
   /* ---- Main cepat (matchmaking) ---- */
   const [mm, setMm] = useState<{ mode: string; n: number; server: boolean } | null>(null);
@@ -620,8 +671,8 @@ export default function App() {
     setOnline((x) => x && { ...x, mode: d.mode, status: "playing", gid: d.gid });
     setActive(true); setOver(null); setMenu(false); setCamOpen(false);
   };
-  const startWatch = () => {
-    const code = cleanCode(watchCode);
+  const startWatch = (codeArg?: string) => {
+    const code = cleanCode(codeArg ?? watchCode);
     if (code.length !== 4) return;
     leaveOnline(); stopSearch(); goFullscreen();
     engineRef.current?.audio();
@@ -636,6 +687,8 @@ export default function App() {
         else if (tp === "start") specStart(d, null);
         else if (tp === "sync") { if (e.netActive() && specGid.current === d?.gid) e.netApplySync(d.st); else specStart(d, d?.st); }
         else if (tp === "emo") showEmote(from, Number(d?.i) || 0);
+        else if (tp === "chat") addChat(from, namesRef.current[from] || t(from ? "p2" : "p1"), d, false);
+        else if (tp === "viewers") setViewers(Number(d?.n) || 0);
         else if (["hello", "join", "needsync", "again", "full", "badver"].includes(tp)) return;
         else (e.netMessage as unknown as (t: string, d: unknown, f: number) => void)(tp, d, from);
       },
@@ -822,6 +875,57 @@ export default function App() {
     setEmoOpen(false);
   };
 
+  /* ---------------- Chat dalam pertandingan ---------------- */
+  type ChatMsg = { id: number; side: number; name: string; text: string; q: number; me: boolean };
+  const [chatLog, setChatLog] = useState<ChatMsg[]>([]);
+  const [chatOpen, setChatOpen] = useState(false);
+  const chatOpenRef = useRef(false);
+  chatOpenRef.current = chatOpen;
+  const [unread, setUnread] = useState(0);
+  const [chatDraft, setChatDraft] = useState("");
+  const [chatPeek, setChatPeek] = useState<ChatMsg[]>([]);
+  const [chatMuted, setChatMuted] = useState(false);
+  const chatMutedRef = useRef(false);
+  chatMutedRef.current = chatMuted;
+  const chatT = useRef(0);
+  const addChat = (side: number, name: string, d: any, me: boolean) => {
+    const q = Number.isInteger(d?.q) && d.q >= 1 && d.q <= QUICK_CHAT ? d.q : 0;
+    const text = q ? "" : cleanChat(d?.m);
+    if (!q && !text) return;
+    if (!me && chatMutedRef.current) return;
+    const msg: ChatMsg = { id: Math.random(), side, name: String(name).slice(0, 14), text, q, me };
+    setChatLog((l) => [...l.slice(-59), msg]);
+    if (!me && !chatOpenRef.current) {
+      setUnread((n) => Math.min(99, n + 1));
+      setChatPeek((p) => [...p.filter((x) => x.side !== side).slice(-1), msg]);
+      setTimeout(() => setChatPeek((p) => p.filter((x) => x.id !== msg.id)), 4500);
+      engineRef.current?.ui();
+    }
+  };
+  const sendChat = (d: { m?: string; q?: number }) => {
+    const o = onlineRef.current, link = linkRef.current;
+    if (!o || !link || o.role === "spectator" || Date.now() - chatT.current < 900) return;
+    const payload = d.q ? { q: d.q } : { m: cleanChat(d.m) };
+    if (!payload.q && !payload.m) return;
+    chatT.current = Date.now();
+    link.send("chat", payload);
+    addChat(o.role === "host" ? 0 : 1, myName(o.role), payload, true);
+    if (!d.q) setChatDraft("");
+  };
+  const chatText = (m: ChatMsg) => (m.q ? td("chatQ" + m.q) : m.text);
+  const openChat = (v: boolean) => { setChatOpen(v); if (v) { setUnread(0); setChatPeek([]); setEmoOpen(false); setCamOpen(false); } };
+
+  /* ---------------- Daftar pertandingan live (untuk ditonton) ---------------- */
+  const [live, setLive] = useState<{ list: LiveMatch[]; server: boolean; ready: boolean } | null>(null);
+  const liveOn = menu && opp === "online" && view === "home" && !mm && (!online || online.role === "spectator");
+  useEffect(() => {
+    if (!liveOn) { setLive(null); return; }
+    setLive({ list: [], server: false, ready: false });
+    const stop = watchLive((list, server) => setLive((x) => ({ list, server, ready: x?.ready || list.length > 0 })));
+    const tm = window.setTimeout(() => setLive((x) => x && { ...x, ready: true }), 3000);
+    return () => { clearTimeout(tm); stop(); };
+  }, [liveOn]);
+
   /* ---------------- Toast pencapaian / naik level ---------------- */
   const [toasts, setToasts] = useState<{ id: number; title: string; sub: string }[]>([]);
   useEffect(() => {
@@ -934,10 +1038,41 @@ export default function App() {
             value={watchCode} maxLength={4} placeholder={t("onJoinPh")} autoCapitalize="characters" autoCorrect="off" spellCheck={false}
             aria-label={t("watchDesc")}
             onChange={(e) => setWatchCode(cleanCode(e.target.value))}
-            onKeyDown={(e) => { if (e.key === "Enter") click(startWatch)(); }}
+            onKeyDown={(e) => { if (e.key === "Enter") click(() => startWatch())(); }}
           />
-          <ActionButton variant="ghost" onClick={click(startWatch)}>{t("watchBtn")}</ActionButton>
+          <ActionButton variant="ghost" onClick={click(() => startWatch())}>{t("watchBtn")}</ActionButton>
         </div>
+      </div>
+      <div className="flex flex-col gap-1.5 rounded-2xl border border-white/[.07] bg-black/25 p-2.5">
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-[#ff4d4d]" />
+          <div className="font-display text-[14.5px] font-semibold text-ivory">{t("liveTitle")}</div>
+          {live && live.list.length > 0 && <span className="rounded-full bg-white/10 px-2 text-[11px] font-bold text-ivory/80">{live.list.length}</span>}
+        </div>
+        {!live || (!live.ready && live.list.length === 0) ? (
+          <p className="text-[11.5px] text-mute">{t("liveLoading")}</p>
+        ) : live.list.filter((m) => m.code !== online?.code).length === 0 ? (
+          <p className="text-[11.5px] text-mute">{live.server ? t("liveEmpty") : t("liveOffline")}</p>
+        ) : (
+          <div className="flex max-h-[230px] flex-col gap-1 overflow-y-auto">
+            {live.list.filter((m) => m.code !== online?.code).map((m) => {
+              const mins = Math.max(0, Math.floor((Date.now() - m.t0) / 60000));
+              return (
+                <button
+                  key={m.code} onClick={click(() => { setWatchCode(m.code); goFullscreen(); startWatch(m.code); })}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-xl border border-white/[.05] bg-white/[.04] px-2.5 py-1.5 text-left transition hover:border-gold/40 hover:bg-white/[.08] touch-manipulation"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13.5px] font-semibold text-ivory">{m.names[0] || "?"} <span className="px-0.5 text-[11px] font-bold text-gold">VS</span> {m.names[1] || "?"}</div>
+                    <div className="truncate text-[11px] text-mute">{td("m_" + m.mode)} · {mins < 1 ? t("liveNew") : t("liveMin", { n: mins })}{m.w > 0 ? ` · 👀 ${m.w}` : ""}</div>
+                  </div>
+                  <span className={`${pillGold} shrink-0`}>{t("watchBtn")}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <Toggle label={t("listMe")} checked={settings.listed} onChange={click(() => upd({ listed: !settings.listed }))} />
       </div>
       <p className="text-[10.5px] leading-relaxed text-mute">{t("onNote")}</p>
     </div>
@@ -1508,6 +1643,7 @@ export default function App() {
     if (rec) { stopRec(); return true; }
     if (mm) { stopSearch(); return true; }
     if (emoOpen) { setEmoOpen(false); return true; }
+    if (chatOpen) { setChatOpen(false); return true; }
     if (camOpen) { setCamOpen(false); return true; }
     if (pending) { setPending(null); return true; }
     if (confirmReset) { setConfirmReset(false); return true; }
@@ -1554,28 +1690,89 @@ export default function App() {
             </div>
           )}
           <div className="fixed z-5" style={{ top: `calc(${topBase} + 46px)`, right: rightPos }}>
-            <RoundBtn label={t("camera")} active={camOpen || st?.cam !== "top"} onClick={click(() => { setCamOpen((v) => !v); setEmoOpen(false); })}>
+            <RoundBtn label={t("camera")} active={camOpen || st?.cam !== "top"} onClick={click(() => { setCamOpen((v) => !v); setEmoOpen(false); setChatOpen(false); })}>
               <CameraIcon className="text-[20px]" />
             </RoundBtn>
           </div>
         </>
       )}
 
-      {/* Emote (online) */}
-      {showTools && !st?.replaying && online?.status === "playing" && online.role !== "spectator" && (
+      {/* Chat (pemain & penonton) */}
+      {showTools && !st?.replaying && online?.status === "playing" && (
         <div className="fixed z-5" style={{ top: `calc(${topBase} + 92px)`, right: rightPos }}>
-          <RoundBtn label={t("emoteBtn")} active={emoOpen} onClick={click(() => { setEmoOpen((v) => !v); setCamOpen(false); })}>
-            <span className="text-[19px] leading-none">😀</span>
+          <RoundBtn label={t("chatBtn")} active={chatOpen} onClick={click(() => openChat(!chatOpen))}>
+            <span className="text-[18px] leading-none">💬</span>
           </RoundBtn>
+          {unread > 0 && !chatOpen && (
+            <span className="pointer-events-none absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#e5483b] px-1 text-[10.5px] font-bold text-white shadow">{unread > 9 ? "9+" : unread}</span>
+          )}
         </div>
       )}
-      {showTools && emoOpen && online?.status === "playing" && online.role !== "spectator" && (
-        <div className="glass rise fixed z-6 grid w-[236px] grid-cols-2 gap-1.5 rounded-2xl p-2" style={{ top: `calc(${topBase} + 46px)`, right: `calc(${rightPos} + 48px)` }}>
-          {EMOTES.map((e, i) => (
-            <button key={i} onClick={click(() => sendEmote(i))} className="btn-ghost flex cursor-pointer items-center gap-1.5 rounded-xl px-2 py-1.5 text-left text-[12px] font-semibold">
-              <span className="text-[17px]">{e}</span><span className="truncate">{td("emo" + (i + 1))}</span>
+      {showTools && chatOpen && online?.status === "playing" && (
+        <div
+          className="glass rise fixed z-6 flex w-[min(300px,calc(100vw-84px))] flex-col gap-1.5 rounded-2xl p-2"
+          style={{ top: topBase, right: `calc(${rightPos} + 48px)`, maxHeight: `calc(100dvh - ${topBase} - 10px)` }}
+        >
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex-1 font-display text-[14px] font-semibold text-ivory">💬 {t("chatBtn")}</div>
+            <button
+              aria-label={chatMuted ? t("chatUnmute") : t("chatMute")} title={chatMuted ? t("chatUnmute") : t("chatMute")}
+              onClick={click(() => setChatMuted((v) => !v))}
+              className={`cursor-pointer rounded-full px-2 py-0.5 text-[13px] touch-manipulation ${chatMuted ? "bg-[#c0392b]/80" : "btn-ghost"}`}
+            >{chatMuted ? "🔇" : "🔔"}</button>
+            <button aria-label={"✕ " + t("chatBtn")} onClick={click(() => openChat(false))} className="btn-ghost cursor-pointer rounded-full px-2 py-0.5 text-[13px] touch-manipulation">✕</button>
+          </div>
+          {online.role !== "spectator" && (
+            <>
+              <form className="flex shrink-0 gap-1.5" onSubmit={(e) => { e.preventDefault(); sendChat({ m: chatDraft }); }}>
+                <input
+                  className={`${inputCls} min-w-0 flex-1 !rounded-full !py-1 !text-[13.5px]`} value={chatDraft} maxLength={CHAT_MAX} placeholder={t("chatPh")}
+                  enterKeyHint="send" autoComplete="off" onChange={(e) => setChatDraft(e.target.value)}
+                />
+                <button type="submit" disabled={!chatDraft.trim()} className={`${pillGold} !h-auto disabled:opacity-40`}>{t("chatSend")}</button>
+              </form>
+              <div className="flex shrink-0 justify-between gap-0.5">
+                {EMOTES.map((e, i) => (
+                  <button key={i} aria-label={td("emo" + (i + 1))} title={td("emo" + (i + 1))} onClick={click(() => { sendEmote(i); openChat(false); })} className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-[18px] leading-none transition hover:bg-white/10 active:scale-90 touch-manipulation">{e}</button>
+                ))}
+              </div>
+              <div className="flex shrink-0 gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+                {Array.from({ length: QUICK_CHAT }, (_, i) => (
+                  <button key={i} onClick={click(() => sendChat({ q: i + 1 }))} className="btn-ghost shrink-0 cursor-pointer whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold touch-manipulation">
+                    {td("chatQ" + (i + 1))}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {chatMuted && <div className="text-[11px] text-[#f3b3ad]">🔇 {t("chatMuted")}</div>}
+          <div className="flex min-h-[40px] flex-col gap-1 overflow-y-auto rounded-xl bg-black/30 p-1.5 [-webkit-user-select:text] [user-select:text]">
+            {chatLog.length === 0 ? (
+              <div className="py-1 text-center text-[11.5px] text-mute">{t("chatEmpty")}</div>
+            ) : [...chatLog].reverse().map((m) => (
+              <div key={m.id} className="break-words text-[12.5px] leading-snug">
+                <span className={`font-bold ${m.me ? "text-gold-hi" : m.side === 0 ? "text-[#9fd6ff]" : "text-[#ffb4a8]"}`}>{m.name}:</span>{" "}
+                <span className={m.q ? "italic text-ivory/90" : "text-ivory"}>{chatText(m)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {showTools && !chatOpen && chatPeek.length > 0 && (
+        <div className="fixed left-1/2 z-7 flex w-max max-w-[min(420px,80vw)] -translate-x-1/2 flex-col items-center gap-1" style={{ top: topBase }}>
+          {chatPeek.map((m) => (
+            <button
+              key={m.id} onClick={click(() => openChat(true))}
+              className="rise max-w-full cursor-pointer truncate rounded-2xl border border-white/15 bg-[rgba(14,19,17,.92)] px-3 py-1.5 text-[13px] text-ivory shadow-[0_6px_20px_rgba(0,0,0,.5)]"
+            >
+              <span className={`font-bold ${m.side === 0 ? "text-[#9fd6ff]" : "text-[#ffb4a8]"}`}>💬 {m.name}:</span> {chatText(m)}
             </button>
           ))}
+        </div>
+      )}
+      {showTools && online?.status === "playing" && online.role !== "spectator" && (online.viewers || 0) > 0 && (
+        <div className="pointer-events-none fixed bottom-3 left-3 z-5 rounded-full bg-black/55 px-3 py-1 text-[12px] font-semibold text-gold" style={{ marginBottom: "env(safe-area-inset-bottom, 0px)", marginLeft: "env(safe-area-inset-left, 0px)" }}>
+          👀 {t("viewers", { n: online.viewers || 0 })}
         </div>
       )}
       {bubbles.map((b) => (
@@ -1663,7 +1860,7 @@ export default function App() {
       )}
       {showTools && online?.role === "spectator" && (
         <div className="pointer-events-none fixed bottom-3 left-3 z-5 rounded-full bg-black/55 px-3 py-1 text-[12px] font-semibold text-gold" style={{ marginBottom: "env(safe-area-inset-bottom, 0px)" }}>
-          👀 {t("watching")} · {online.code}
+          👀 {t("watching")} · {online.code}{(online.viewers || 0) > 1 ? ` · ${t("viewers", { n: online.viewers || 0 })}` : ""}
         </div>
       )}
 
