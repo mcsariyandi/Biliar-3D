@@ -687,9 +687,20 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     if (!cueMesh) return;
     if (!c) { cueMesh.visible = false; return; }
     const R = ballR, ca = Math.cos(c.aim), sa = Math.sin(c.aim);
-    const gap = R + 3 + c.pull, off = c.spinX * R * 0.5, elev = Math.max(0.09 + Math.max(0, -c.spinY) * 0.05, c.elev || 0);
+    const gap = R + 3 + c.pull, off = c.spinX * R * 0.5;
+    let elev = Math.max(0.09 + Math.max(0, -c.spinY) * 0.05, c.elev || 0);
     const h0 = R + c.spinY * R * 0.45;
     const tx = c.x - ca * gap - sa * off, ty = c.y - sa * gap + ca * off;
+    {
+      // angkat pangkal stik secukupnya agar melewati bantalan & rel kayu (seperti pemain sungguhan)
+      const bx = -ca, by = -sa, kk = Math.max(0.75, R / 12.5);
+      let sd = 1e9;
+      if (bx < -1e-6) sd = Math.min(sd, -tx / bx); else if (bx > 1e-6) sd = Math.min(sd, (W - tx) / bx);
+      if (by < -1e-6) sd = Math.min(sd, -ty / by); else if (by > 1e-6) sd = Math.min(sd, (H - ty) / by);
+      sd = Math.max(sd, 1.5);
+      const need = ((T && T.HW) || 19) + 4.8 * kk + 1.2;
+      elev = Math.max(elev, Math.min(1.15, Math.atan2(Math.max(0, need - h0), sd)));
+    }
     cueMesh.position.set(tx - W / 2, h0, ty - H / 2);
     _dir.set(-ca * Math.cos(elev), Math.sin(elev), -sa * Math.cos(elev)).normalize();
     cueMesh.quaternion.setFromUnitVectors(_up, _dir);

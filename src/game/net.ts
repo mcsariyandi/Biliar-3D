@@ -199,3 +199,68 @@ export class Link {
     window.setTimeout(() => this.conns.forEach((c) => c.close()), 150);
   }
 }
+
+/* ---------- Matchmaking: cari lawan acak yang sedang mencari di mode yang sama ---------- */
+export type MatchInfo = { role: Role; code: string; oppName: string };
+type MmMsg = { t: "seek" | "offer" | "accept"; i: string; v: number; to?: string; code?: string; name?: string };
+
+export class Matchmaker {
+  id = Math.random().toString(36).slice(2, 10);
+  conns: MqttWs[];
+  topic: string;
+  timer = 0;
+  seekers = new Map<string, { t: number; name: string }>();
+  tried = new Map<string, number>();
+  pending: { to: string; code: string; t: number } | null = null;
+  done = false;
+  constructor(public mode: string, public name: string, public ev: { onMatch: (m: MatchInfo) => void; onCount?: (n: number, server: boolean) => void }) {
+    this.topic = `${TOPIC}/mm/${mode}`;
+    this.conns = brokerList().map((u) => new MqttWs(u, [this.topic], (_t, p) => this.recv(p), () => this.count()));
+    this.timer = window.setInterval(() => this.tick(), 1100);
+  }
+  private pub(o: Partial<MmMsg>) {
+    const s = JSON.stringify({ ...o, i: this.id, v: NET_VERSION, name: this.name });
+    for (const c of this.conns) c.publish(this.topic, s);
+  }
+  private count() { this.ev.onCount?.(this.seekers.size, this.conns.some((c) => c.ready)); }
+  private tick() {
+    if (this.done) return;
+    const now = Date.now();
+    this.pub({ t: "seek" });
+    for (const [k, v] of this.seekers) if (now - v.t > 4500) this.seekers.delete(k);
+    if (this.pending && now - this.pending.t > 3500) { this.tried.set(this.pending.to, now); this.pending = null; }
+    if (!this.pending) {
+      // pasangan ditentukan id: id lebih kecil menawarkan room (jadi host), id lebih besar menerima (tamu)
+      const cand = [...this.seekers.entries()].filter(([k]) => k > this.id && now - (this.tried.get(k) || 0) > 10000).sort((a, b) => b[1].t - a[1].t)[0];
+      if (cand) {
+        this.pending = { to: cand[0], code: newRoomCode(), t: now };
+        this.pub({ t: "offer", to: cand[0], code: this.pending.code });
+      }
+    }
+    this.count();
+  }
+  private recv(raw: string) {
+    let m: MmMsg;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (!m || m.i === this.id || this.done || m.v !== NET_VERSION) return;
+    const nm = String(m.name || "").slice(0, 14);
+    if (m.t === "seek") { this.seekers.set(m.i, { t: Date.now(), name: nm }); this.count(); }
+    else if (m.t === "offer" && m.to === this.id && m.code) {
+      const code = m.code, to = m.i;
+      for (let k = 0; k < 3; k++) window.setTimeout(() => this.pub({ t: "accept", to, code }), k * 350);
+      this.finish({ role: "guest", code, oppName: nm });
+    } else if (m.t === "accept" && m.to === this.id && this.pending && m.code === this.pending.code) {
+      this.finish({ role: "host", code: m.code, oppName: nm });
+    }
+  }
+  private finish(r: MatchInfo) {
+    this.done = true;
+    window.setTimeout(() => this.close(), 1500); // beri waktu pesan "accept" terkirim
+    this.ev.onMatch(r);
+  }
+  close() {
+    this.done = true;
+    clearInterval(this.timer);
+    this.conns.forEach((c) => c.close());
+  }
+}

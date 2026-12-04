@@ -1586,7 +1586,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       Sfx, R3,
       speed(k: number) { dbgSpeed = k; },
       cpuBoth() { players[0].cpu = true; if (state === "aim") { state = "cpuThink"; thinkT = 0; } },
-      set(o: any) { if (o.elev != null) elev = o.elev; if (o.spinX != null) spinX = o.spinX; if (o.spinY != null) spinY = o.spinY; if (o.aim != null) aim = o.aim; if (o.turnT != null) turnT = o.turnT; },
+      set(o: any) { if (o.elev != null) elev = o.elev; if (o.spinX != null) spinX = o.spinX; if (o.spinY != null) spinY = o.spinY; if (o.aim != null) aim = o.aim; if (o.turnT != null) turnT = o.turnT; if (o.cx != null) { balls[0].x = o.cx; balls[0].y = o.cy; } if (o.power != null) power = o.power; },
       maxZ: () => Math.max(0, ...Array.from(balls, (b) => (b ? b.z || 0 : 0))),
       shoot(a: number, pw: number) { if (state !== "aim" || !localTurn()) return false; aim = a; power = pw; shoot(pw); return true; },
       snap: () => ({

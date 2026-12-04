@@ -1,46 +1,44 @@
-# Biliar 3D
+# 🎱 Biliar 3D
 
-Game biliar 3D (8-Ball, 9-Ball, Snooker, Neon, Turnamen, Trick Shot, Time Attack, Latihan) untuk HP Android,
-bisa main offline lawan komputer atau **online berdua** lewat kode room.
+Game biliar 3D untuk Android dengan grafik realistis — main santai lawan komputer, berdua di satu HP,
+atau duel online melawan teman maupun pemain acak.
 
-## Main langsung
-- **APK Android**: buka tab **Releases** di repo ini → unduh `Biliar3D-v12.x.apk` → install.
-  Versi baru bisa langsung di-install di atas versi lama (tanda tangan APK selalu sama).
-- **Browser / AppMint**: buka `index.html` di akar repo (satu file, sudah berisi semuanya, tanpa internet).
+## Mode permainan
+- **8-Ball** — masukkan semua bola kelompokmu (penuh 1–7 atau belang 9–15), lalu bola 8.
+- **9-Ball** — selalu kenai bola bernomor terkecil dulu; masukkan bola 9 untuk menang.
+- **Snooker** — 15 merah dan 6 bola warna, lengkap dengan aturan foul, break, dan black ball penentu.
+- **Neon Pool** — 8-Ball di meja bercahaya neon dengan jejak bola dan gelombang kejut.
+- **Turnamen** — 8 pemain sistem gugur, lawan makin kuat tiap babak.
+- **Trick Shot** — 10 tantangan, raih ★★★ dengan tembakan sesedikit mungkin.
+- **Time Attack** — kumpulkan skor sebanyak-banyaknya dalam 90 detik.
+- **Latihan** — meja bebas tanpa aturan.
 
-## Fitur v12
-- Grafik 3D WebGL (Three.js): meja kayu berpernis, kain felt, bola mengilap, bayangan 3 lampu, bloom (kualitas Tinggi).
-- Kamera Atas / 3D Miring / Belakang Stik / Bebas, replay sinematik dengan gerak lambat.
-- Fisika: spin, **massé** & **jump shot** (slider ANGKAT di bawah SPIN), garis pantulan bola putih.
-- Online (8-Ball, 9-Ball, Snooker): kode room 4 huruf, batas waktu 45 detik per giliran, emote,
-  **lanjut main** setelah koneksi putus / aplikasi tertutup, rekor lawan online.
-- Level & XP, 17 pencapaian, stik yang terbuka bertahap.
-- Getar & suara yang mengikuti posisi kamera; tombol Back Android membuka menu dulu.
+## Online
+- **Main cepat** — langsung dipasangkan dengan lawan acak yang sedang online di mode yang sama.
+- **Room dengan kode** — buat room, bagikan kode 4 huruf, teman tinggal bergabung. Bisa beda jaringan.
+- Batas waktu **45 detik** per giliran, **emote** untuk menyapa lawan, dan stik serta garis bidik lawan terlihat langsung.
+- **Lanjut main** — koneksi putus atau aplikasi tertutup? Buka lagi dan tekan *Lanjutkan*.
+- **Rekor** menang–kalah terhadap setiap lawan.
 
-## Struktur
-| File | Isi |
-|---|---|
-| `index.html` | Game jadi (hasil build, satu file) |
-| `dev.html` | Halaman sumber untuk Vite (`npm run dev`) |
-| `src/game/render3d.ts` | Renderer 3D |
-| `src/game/engine.ts` | Aturan, fisika, AI, replay, protokol online |
-| `src/game/physics.ts` | Fisika bola (termasuk lompatan) |
-| `src/game/net.ts` | Klien MQTT mini + kanal andal (urut, ack, kirim ulang) |
-| `src/game/store.ts` | Statistik, XP, pencapaian, rekor online |
-| `android/` | Pembungkus WebView Android (layar penuh landscape, Back, bagikan, getar) |
-| `.github/workflows/android.yml` | GitHub Action: build game → build APK → terbitkan di Releases |
+## Grafik & kamera
+- Meja kayu berpernis, kain felt bertekstur, lubang berkedalaman, dan tiga lampu gantung.
+- Bola mengilap yang memantulkan cahaya lampu, bayangan lembut, dan efek kilau (bloom).
+- Kamera **Atas**, **3D Miring**, **Belakang Stik**, dan **Bebas** (cubit untuk zoom, putar dengan dua jari).
+- **Replay sinematik** dengan gerak lambat saat bola hampir masuk.
+- Tiga tingkat kualitas grafis (Tinggi, Sedang, Hemat) supaya lancar di HP apa pun.
 
-## Build sendiri
-```bash
-npm install
-npm run build        # menghasilkan dist/index.html, lalu menyalin ke index.html & android/app/src/main/assets/www/
-```
-APK dibangun otomatis oleh GitHub Action setiap push ke `main` (atau jalankan manual dari tab **Actions** → *Build APK* → *Run workflow*).
+## Teknik pukulan
+- **Tenaga** dari slider kiri, **spin** dari bola putih di kanan (top, draw, english).
+- **Angkat stik** untuk **massé** (bola melengkung) dan **jump shot** (bola putih melompati bola lain).
+- Garis bantu bidikan, arah bola sasaran, dan **garis pantulan bola putih**.
 
-## Online — catatan teknis
-Tidak butuh server sendiri: pesan dikirim lewat broker MQTT publik (EMQX, HiveMQ, Mosquitto) sekaligus sebagai cadangan.
-Penembak adalah sumber kebenaran; HP lawan ikut menyimulasikan lalu menyamakan hasil akhir, jadi kedua layar selalu sama.
-Untuk uji lokal bisa pakai broker sendiri: `index.html?broker=ws://IP:PORT/mqtt`.
+## Progres
+- **Level & XP** dari setiap game, bola masuk, dan kemenangan.
+- **17 pencapaian**, mulai dari kemenangan pertama hingga massé yang masuk.
+- **Stik koleksi** yang terbuka bertahap: Klasik, Maple, Ebony, Carbon, Gold, dan Ice.
+- Kustomisasi warna kain, kayu meja, dan warna neon.
+- Statistik lengkap: akurasi, rentetan terbaik, break snooker, rekor Time Attack.
 
-Kunci tanda tangan APK (`android/app/biliar3d.keystore`, sandi `biliar3d`) sengaja disimpan di repo supaya setiap APK bisa
-menimpa versi sebelumnya. Untuk rilis ke Play Store, ganti dengan kunci pribadi yang disimpan sebagai *GitHub Secret*.
+## Lainnya
+- Tersedia dalam bahasa **Indonesia**, **English**, dan **日本語**.
+- Efek suara yang mengikuti posisi kamera dan getaran yang terasa saat memukul.

@@ -5,7 +5,7 @@ import { LEVELS } from "./game/levels";
 import * as store from "./game/store";
 import { ROUND_KEYS, champion, newTournament, report, yourMatch, type TState } from "./game/tournament";
 import { CLOTHS, CUES, NEONS, WOODS, clothPalette, cueSwatch, neonSwatch, woodSwatch } from "./game/themes";
-import { Link, NET_VERSION, cleanCode, newRoomCode, type Role } from "./game/net";
+import { Link, Matchmaker, NET_VERSION, cleanCode, newRoomCode, type Role } from "./game/net";
 import {
   ActionButton,
   BallIcon,
@@ -38,7 +38,7 @@ type Tab = "home" | "stats" | "custom" | "settings" | "help";
 type Opp = "cpu" | "two" | "online";
 type Online = {
   role: Role; code: string; mode: string; status: "lobby" | "playing" | "full" | "badver";
-  server: boolean; peer: boolean; peerName: string; waitAgain?: boolean; gid?: string; resuming?: boolean;
+  server: boolean; peer: boolean; peerName: string; waitAgain?: boolean; gid?: string; resuming?: boolean; mm?: boolean;
 };
 const ONLINE_MODES = ["8ball", "9ball", "snooker"] as const;
 type AppSettings = Settings & { name: string; path: boolean; vibe: boolean; cine: boolean };
@@ -219,6 +219,7 @@ export default function App() {
     const e = engineRef.current;
     if (!e) return;
     if (linkRef.current) leaveOnline();
+    if (mmRef.current) stopSearch();
     setPending(null);
     e.audio();
     goFullscreen();
@@ -343,7 +344,7 @@ export default function App() {
   };
   const onNetRef = useRef(onNet);
   onNetRef.current = onNet;
-  const openRoom = (role: Role, code: string, mode: string, resume?: Session) => {
+  const openRoom = (role: Role, code: string, mode: string, resume?: Session, mmName?: string) => {
     leaveOnline();
     engineRef.current?.audio();
     gameNo.current = resume ? resume.gameNo : 0;
@@ -357,7 +358,8 @@ export default function App() {
       },
     });
     linkRef.current = link;
-    const o: Online = { role, code, mode, status: "lobby", server: false, peer: false, peerName: peerNameRef.current, gid: resume?.gid, resuming: !!resume };
+    if (mmName != null) peerNameRef.current = mmName;
+    const o: Online = { role, code, mode, status: "lobby", server: false, peer: false, peerName: peerNameRef.current, gid: resume?.gid, resuming: !!resume, mm: mmName != null };
     onlineRef.current = o;
     setOnline(o);
     if (resume) {
@@ -365,6 +367,30 @@ export default function App() {
       link.send("hello", { gid: resume.gid, ver: resume.st?.ver || 0, active: false, name: myName(role), v: NET_VERSION });
     } else if (role === "guest") link.send("join", { name: myName("guest"), v: NET_VERSION });
   };
+  /* ---- Main cepat (matchmaking) ---- */
+  const [mm, setMm] = useState<{ mode: string; n: number; server: boolean } | null>(null);
+  const mmRef = useRef<Matchmaker | null>(null);
+  const stopSearch = () => { mmRef.current?.close(); mmRef.current = null; setMm(null); };
+  const startSearch = (mode: string) => {
+    leaveOnline(); mmRef.current?.close();
+    engineRef.current?.audio();
+    setMm({ mode, n: 0, server: false });
+    mmRef.current = new Matchmaker(mode, myName("host"), {
+      onMatch: (r) => { mmRef.current = null; setMm(null); openRoom(r.role, r.code, mode, undefined, r.oppName || ""); },
+      onCount: (n, server) => setMm((x) => x && { ...x, n, server }),
+    });
+  };
+  useEffect(() => () => { mmRef.current?.close(); }, []);
+  // pasangan acak yang tidak jadi tersambung (lawan sudah dapat pasangan lain): cari lagi otomatis
+  useEffect(() => {
+    if (!online?.mm || online.status !== "lobby") return;
+    const code = online.code, mode = online.mode;
+    const tm = window.setTimeout(() => {
+      const o = onlineRef.current;
+      if (o && o.code === code && o.status === "lobby") startSearch(mode);
+    }, 14000);
+    return () => clearTimeout(tm);
+  }, [online?.mm, online?.status, online?.code]);
   const createRoom = () => { goFullscreen(); openRoom("host", newRoomCode(), onMode); };
   const joinRoom = () => { const c = cleanCode(joinCode); if (c.length === 4) { goFullscreen(); openRoom("guest", c, "8ball"); } };
   const resumeRoom = (sv: Session) => { goFullscreen(); setOpp("online"); openRoom(sv.role, sv.code, sv.mode, sv); };
@@ -476,11 +502,24 @@ export default function App() {
         <FieldLabel>{t("onName")}</FieldLabel>
         <input className={inputCls} value={settings.name} maxLength={14} placeholder={t("onNamePh")} onChange={(e) => upd({ name: e.target.value })} />
       </div>
+      <div>
+        <FieldLabel>{t("onMode")}</FieldLabel>
+        <Segmented label={t("onMode")} value={onMode} options={ONLINE_MODES.map((m) => ({ value: m as string, label: td("m_" + m) }))} onChange={(v) => click(() => setOnMode(v))()} />
+      </div>
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gold/40 bg-gold/[.07] p-3">
+        <div className="min-w-[180px] flex-1">
+          <div className="font-display text-[17px] font-semibold text-gold-hi">⚡ {t("mmTitle")}</div>
+          <div className="text-[12px] text-ivory/75">{t("mmDesc")}</div>
+        </div>
+        <div className="w-full min-[560px]:w-[220px]">
+          <ActionButton variant="gold" onClick={click(() => { goFullscreen(); startSearch(onMode); })}>{t("mmBtn")}</ActionButton>
+        </div>
+      </div>
       <div className="grid gap-3 min-[640px]:grid-cols-2">
         <div className="flex flex-col gap-2 rounded-2xl border border-white/[.07] bg-black/25 p-3">
           <div className="font-display text-[16px] font-semibold text-ivory">{t("onCreate")}</div>
-          <Segmented label={t("onMode")} value={onMode} options={ONLINE_MODES.map((m) => ({ value: m as string, label: td("m_" + m) }))} onChange={(v) => click(() => setOnMode(v))()} />
-          <ActionButton variant="gold" onClick={click(createRoom)}>{t("onCreateBtn")}</ActionButton>
+          <p className="text-[11.5px] text-mute">{td("m_" + onMode)}</p>
+          <ActionButton variant="green" onClick={click(createRoom)}>{t("onCreateBtn")}</ActionButton>
         </div>
         <div className="flex flex-col gap-2 rounded-2xl border border-white/[.07] bg-black/25 p-3">
           <div className="font-display text-[16px] font-semibold text-ivory">{t("onJoin")}</div>
@@ -848,6 +887,7 @@ export default function App() {
   };
 
   backRef.current = () => {
+    if (mm) { stopSearch(); return true; }
     if (emoOpen) { setEmoOpen(false); return true; }
     if (camOpen) { setCamOpen(false); return true; }
     if (pending) { setPending(null); return true; }
@@ -1120,15 +1160,39 @@ export default function App() {
         </div>
       )}
 
+      {mm && !online && (
+        <div className="fixed inset-0 z-[40] grid place-items-center bg-black/65 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
+          <div className="glass rise relative flex w-full max-w-[400px] flex-col items-center gap-2.5 rounded-[24px] px-5 pb-4 pt-5 text-center">
+            <span className="gold-rule" />
+            <div className="label-caps text-gold">⚡ {t("mmTitle")} · {td("m_" + mm.mode)}</div>
+            <div className="relative my-1 h-14 w-14">
+              <span className="absolute inset-0 animate-ping rounded-full border-2 border-gold/50" />
+              <span className="absolute inset-2 grid place-items-center rounded-full border border-gold/60 bg-black/40"><BallIcon n={8} size={30} /></span>
+            </div>
+            <div className="font-display text-[20px] font-semibold text-ivory">{t("mmSearching")}</div>
+            <p className="text-[12.5px] text-ivory/80">{!mm.server ? t("onConnecting") : mm.n > 0 ? t("mmCount", { n: mm.n }) : t("mmNone")}</p>
+            <div className="mt-1 w-full">
+              <ActionButton variant="ghost" onClick={click(stopSearch)}>{t("onCancel")}</ActionButton>
+            </div>
+          </div>
+        </div>
+      )}
+
       {online && online.status !== "playing" && (
         <div className="fixed inset-0 z-[40] grid place-items-center bg-black/65 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
           <div className="glass rise relative flex w-full max-w-[400px] flex-col items-center gap-2 rounded-[24px] px-5 pb-4 pt-5 text-center">
             <span className="gold-rule" />
-            <div className="label-caps text-gold">{online.resuming ? t("resumeTitle") : online.role === "host" ? t("onRoomHost") : t("onRoomGuest")} · {td("m_" + online.mode)}</div>
-            <div className="text-[11px] text-mute">{t("onCode")}</div>
-            <div className="select-text font-mono text-[46px] font-bold leading-none tracking-[.28em] text-ivory [user-select:text]">{online.code}</div>
-            {online.role === "host" && online.status === "lobby" && !online.resuming && <p className="text-[12px] text-ivory/80">{t("onShareHint")}</p>}
-            {online.role === "host" && online.status === "lobby" && !online.resuming && (
+            <div className="label-caps text-gold">{online.mm ? t("mmTitle") : online.resuming ? t("resumeTitle") : online.role === "host" ? t("onRoomHost") : t("onRoomGuest")} · {td("m_" + online.mode)}</div>
+            {online.mm ? (
+              <div className="py-2 font-display text-[22px] font-semibold text-ivory">{t("mmFound", { name: online.peerName || "?" })}</div>
+            ) : (
+              <>
+                <div className="text-[11px] text-mute">{t("onCode")}</div>
+                <div className="select-text font-mono text-[46px] font-bold leading-none tracking-[.28em] text-ivory [user-select:text]">{online.code}</div>
+              </>
+            )}
+            {online.role === "host" && online.status === "lobby" && !online.resuming && !online.mm && <p className="text-[12px] text-ivory/80">{t("onShareHint")}</p>}
+            {online.role === "host" && online.status === "lobby" && !online.resuming && !online.mm && (
               <div className="flex w-full gap-2">
                 <ActionButton variant="ghost" onClick={click(() => copyCode(online.code))}>{copied ? t("onCopied") : t("onCopy")}</ActionButton>
                 <ActionButton variant="green" onClick={click(() => shareCode(online.code))}>{t("onShare")}</ActionButton>
@@ -1142,7 +1206,7 @@ export default function App() {
               ) : (
                 <>
                   <span className={`h-2 w-2 rounded-full ${online.server ? "animate-pulse bg-felt" : "animate-pulse bg-gold"}`} />
-                  <span className="text-ivory/85">{!online.server ? t("onConnecting") : online.resuming ? (online.peer ? t("onResuming") : t("onWaitBack")) : online.role === "host" ? t("onWaiting") : t("onJoining")}</span>
+                  <span className="text-ivory/85">{!online.server ? t("onConnecting") : online.mm ? t("mmConnecting") : online.resuming ? (online.peer ? t("onResuming") : t("onWaitBack")) : online.role === "host" ? t("onWaiting") : t("onJoining")}</span>
                 </>
               )}
             </div>

@@ -59,7 +59,4 @@ jobs:
           name: Biliar 3D v12.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           files: Biliar3D-*.apk
-          body: |
-            APK otomatis dari commit ${{ github.sha }}.
-            Unduh file .apk di bawah lalu install (izinkan "Install dari sumber tidak dikenal" bila diminta).
-            Versi baru bisa langsung di-install di atas versi lama.
+          body_path: RELEASE_NOTES.md
