@@ -1,0 +1,295 @@
+import type { ReactNode } from "react";
+import { cn } from "./utils/cn";
+
+/* ---------- Ikon (SVG, mengikuti warna teks) ---------- */
+type IconProps = { className?: string };
+const svg = (className: string | undefined, children: ReactNode, sw = 1.8) => (
+  <svg
+    viewBox="0 0 24 24"
+    width="1.25em"
+    height="1.25em"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={sw}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    className={cn("shrink-0", className)}
+  >
+    {children}
+  </svg>
+);
+
+export const MenuIcon = ({ className }: IconProps) => svg(className, <path d="M5 7h14M5 12h14M5 17h9" />);
+export const PlayIcon = ({ className }: IconProps) => svg(className, <path d="M8 5.5l11 6.5-11 6.5V5.5z" fill="currentColor" />);
+export const GlobeIcon = ({ className }: IconProps) =>
+  svg(
+    className,
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z" />
+    </>
+  );
+export const ReplayIcon = ({ className }: IconProps) =>
+  svg(className, <><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8" /><path d="M3 3v5h5" /></>);
+export const CameraIcon = ({ className }: IconProps) =>
+  svg(className, <><path d="M3.5 8.5h3l2-3h7l2 3h3v10h-17z" /><circle cx="12" cy="13" r="3.4" /></>);
+export const CloseIcon = ({ className }: IconProps) => svg(className, <path d="M6 6l12 12M18 6L6 18" />);
+export const PauseIcon = ({ className }: IconProps) => svg(className, <path d="M8.5 5.5v13M15.5 5.5v13" strokeWidth="2.6" />);
+export const PrevIcon = ({ className }: IconProps) => svg(className, <path d="M15 5l-7 7 7 7" />);
+export const NextIcon = ({ className }: IconProps) => svg(className, <path d="M9 5l7 7-7 7" />);
+export const PhoneIcon = ({ className }: IconProps) =>
+  svg(className, <><rect x="7" y="2.5" width="10" height="19" rx="2.4" /><path d="M11 18.5h2" /></>, 1.4);
+export const TrophyIcon = ({ className }: IconProps) =>
+  svg(
+    className,
+    <>
+      <path d="M8 4h8v5a4 4 0 01-8 0V4z" />
+      <path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20.5h7M9.5 17h5" />
+    </>,
+    1.5
+  );
+
+/* ---------- Bola biliar mini (SVG, gradien mengilap) ---------- */
+export function BallIcon({ n, size = 28, className }: { n: number | "red" | "cue"; size?: number; className?: string }) {
+  const colors: Record<string, string> = { 1: "#f2c21a", 8: "#121212", 9: "#f2c21a", red: "#c4141f", cue: "#f4f1e8" };
+  const key = String(n), stripe = n === 9, base = stripe ? "#f4f1e8" : colors[key] || "#c4141f", id = "bi" + key;
+  return (
+    <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" className={cn("shrink-0 drop-shadow-[0_3px_4px_rgba(0,0,0,.55)]", className)}>
+      <defs>
+        <radialGradient id={id + "s"} cx="36%" cy="30%" r="75%">
+          <stop offset="0" stopColor="#fff" stopOpacity=".85" />
+          <stop offset=".18" stopColor="#fff" stopOpacity=".12" />
+          <stop offset=".6" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity=".55" />
+        </radialGradient>
+        <clipPath id={id + "c"}><circle cx="20" cy="20" r="18" /></clipPath>
+      </defs>
+      <circle cx="20" cy="20" r="18" fill={base} />
+      {stripe && <rect x="0" y="11" width="40" height="18" fill={colors[key]} clipPath={`url(#${id}c)`} />}
+      {typeof n === "number" && (
+        <>
+          <circle cx="20" cy="20" r="8.2" fill="#f7f4ea" />
+          <text x="20" y="20.5" textAnchor="middle" dominantBaseline="central" fontSize="10.5" fontWeight="800" fill="#111" fontFamily="system-ui,sans-serif">{n}</text>
+        </>
+      )}
+      <circle cx="20" cy="20" r="18" fill={`url(#${id}s)`} />
+    </svg>
+  );
+}
+
+/* Ikon mode permainan */
+export function ModeIcon({ id, size = 26 }: { id: string; size?: number }) {
+  const line = "text-gold";
+  const s = { width: size, height: size };
+  switch (id) {
+    case "8ball": return <BallIcon n={8} size={size} />;
+    case "9ball": return <BallIcon n={9} size={size} />;
+    case "snooker": return <BallIcon n="red" size={size} />;
+    case "neon":
+      return (
+        <svg viewBox="0 0 40 40" {...s} aria-hidden="true">
+          <defs>
+            <linearGradient id="neonG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#31e6ff" /><stop offset="1" stopColor="#ff3df0" /></linearGradient>
+          </defs>
+          <circle cx="20" cy="20" r="15" fill="none" stroke="url(#neonG)" strokeWidth="2.6" style={{ filter: "drop-shadow(0 0 4px #31e6ff)" }} />
+          <circle cx="20" cy="20" r="6" fill="url(#neonG)" style={{ filter: "drop-shadow(0 0 5px #ff3df0)" }} />
+        </svg>
+      );
+    case "tournament": return <TrophyIcon className={cn(line, "text-[24px]")} />;
+    case "trick":
+      return svg(cn(line, "text-[24px]"), <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="1" fill="currentColor" /><path d="M20 4l-6.5 6.5M20 4h-3.2M20 4v3.2" /></>, 1.5);
+    case "time":
+      return svg(cn(line, "text-[24px]"), <><circle cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.6 1.8M10 3h4M12 3v3M18.6 6.4l1.2-1.2" /></>, 1.5);
+    case "practice":
+      return svg(cn(line, "text-[24px]"), <><path d="M3.5 20.5L15 9" strokeWidth="2.2" /><path d="M15 9l1.2-1.2" stroke="#8ecbff" strokeWidth="2.2" /><circle cx="18.5" cy="5.5" r="2.6" /></>, 1.5);
+    default: return null;
+  }
+}
+
+/* ---------- Teks dengan **tebal** ---------- */
+export function Rich({ text }: { text: string }) {
+  return <>{text.split("**").map((part, i) => (i % 2 ? <b key={i} className="font-semibold text-gold-hi">{part}</b> : part))}</>;
+}
+
+/* ---------- Tombol aksi utama ---------- */
+const variants = { gold: "btn-gold", green: "btn-felt", ghost: "btn-ghost" } as const;
+
+export function ActionButton({
+  variant, icon, children, onClick,
+}: { variant: keyof typeof variants; icon?: ReactNode; children: ReactNode; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "flex h-11 w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-full px-4 text-[14.5px] font-semibold tracking-[.02em] transition duration-200 active:scale-[.98] max-[420px]:h-10 max-[420px]:text-sm",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold",
+        variants[variant]
+      )}
+    >
+      {icon}
+      <span className="truncate">{children}</span>
+    </button>
+  );
+}
+
+/* ---------- Pilihan segmen (level, bahasa) ---------- */
+export function Segmented<T extends string | number>({
+  label, value, options, onChange,
+}: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-full border border-white/[.07] bg-black/35 p-1">
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={String(o.value)}
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "min-w-0 flex-1 cursor-pointer touch-manipulation truncate rounded-full px-3 py-2 text-[13px] font-medium transition duration-200",
+              "focus-visible:outline-2 focus-visible:outline-gold",
+              on ? "btn-gold font-semibold" : "text-ivory/70 hover:bg-white/[.06] hover:text-ivory"
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------- Saklar ---------- */
+export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={checked}
+      onClick={onChange}
+      className="tile flex min-w-0 flex-1 cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-[13px] font-medium text-ivory transition focus-visible:outline-2 focus-visible:outline-gold"
+    >
+      <span className="truncate">{label}</span>
+      <span className={cn("relative h-[22px] w-10 shrink-0 rounded-full border transition-colors duration-200", checked ? "border-gold/60 bg-gold/35" : "border-white/15 bg-black/40")}>
+        <span
+          className={cn(
+            "absolute left-[2px] top-[2px] h-4 w-4 rounded-full shadow-[0_1px_3px_rgba(0,0,0,.5)] transition-all duration-200",
+            checked ? "translate-x-[18px] bg-gold-hi" : "bg-white/70"
+          )}
+        />
+      </span>
+    </button>
+  );
+}
+
+/* ---------- Label kecil di atas kontrol ---------- */
+export function FieldLabel({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
+  return <div className="label-caps mb-2 flex items-center gap-1.5">{icon}{children}</div>;
+}
+
+/* ---------- Tab menu (garis bawah emas) ---------- */
+export function Tabs<T extends string>({
+  value, options, onChange,
+}: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div role="tablist" className="flex gap-0.5 overflow-x-auto [scrollbar-width:none]">
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "relative shrink-0 cursor-pointer touch-manipulation whitespace-nowrap px-3 pb-2 pt-1.5 text-[13px] font-medium tracking-[.02em] transition duration-200",
+              "focus-visible:outline-2 focus-visible:outline-gold",
+              on ? "text-gold-hi" : "text-ivory/60 hover:text-ivory"
+            )}
+          >
+            {o.label}
+            <span className={cn("absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-gradient-to-r from-transparent via-gold to-transparent transition-opacity duration-300", on ? "opacity-100" : "opacity-0")} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------- Kartu mode permainan ---------- */
+export function Tile({
+  id, title, desc, onClick, badge,
+}: { id: string; title: string; desc?: string; onClick: () => void; badge?: string }) {
+  return (
+    <button
+      onClick={onClick}
+      className="tile group relative flex min-w-0 cursor-pointer touch-manipulation items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition duration-200 hover:-translate-y-px active:scale-[.985] focus-visible:outline-2 focus-visible:outline-gold"
+    >
+      <span className="well grid h-11 w-11 shrink-0 place-items-center rounded-full transition duration-300 group-hover:scale-105" aria-hidden="true">
+        <ModeIcon id={id} />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate font-display text-[16px] font-semibold leading-tight text-ivory">{title}</span>
+        {desc && <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-mute">{desc}</span>}
+      </span>
+      {badge && <span className="btn-gold absolute right-2.5 top-2 rounded-full px-2 py-px text-[10px] font-bold">{badge}</span>}
+    </button>
+  );
+}
+
+/* ---------- Pilihan kustomisasi (swatch) ---------- */
+export function Swatch({
+  label, bg, on, onClick, wide, locked,
+}: { label: string; bg: string; on: boolean; onClick: () => void; wide?: boolean; locked?: string }) {
+  return (
+    <button
+      role="radio"
+      aria-checked={on}
+      onClick={onClick}
+      className={cn(
+        "flex cursor-pointer touch-manipulation flex-col items-center gap-1.5 rounded-2xl border p-1.5 text-[11px] font-medium transition duration-200 focus-visible:outline-2 focus-visible:outline-gold",
+        wide ? "w-[96px]" : "w-[68px]",
+        locked ? "opacity-45 grayscale-[.6]" : "",
+        on ? "border-gold/80 bg-gold/[.1] text-gold-hi shadow-[0_0_0_1px_rgba(215,180,106,.25)]" : "border-white/[.08] bg-white/[.03] text-ivory/70 hover:border-white/20"
+      )}
+    >
+      <span
+        className={cn("block w-full shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_2px_6px_rgba(0,0,0,.4)]", wide ? "h-3 rounded-full" : "h-8 rounded-xl")}
+        style={{ background: bg }}
+      />
+      <span className="w-full truncate text-center">{locked ? "🔒 " + locked : label}</span>
+    </button>
+  );
+}
+
+/* ---------- Kotak statistik ---------- */
+export function Stat({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
+  return (
+    <div className="tile rounded-2xl px-3.5 py-2.5">
+      <div className="text-[10.5px] font-semibold uppercase tracking-[.12em] text-gold/80">{label}</div>
+      <div className="font-display text-[24px] font-semibold leading-tight text-ivory">{value}</div>
+      {sub && <div className="text-[10.5px] text-mute">{sub}</div>}
+    </div>
+  );
+}
+
+/* ---------- Tombol bulat kecil di atas kanvas ---------- */
+export function RoundBtn({
+  label, onClick, children, active, className,
+}: { label: string; onClick: () => void; children: ReactNode; active?: boolean; className?: string }) {
+  return (
+    <button
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={cn(
+        "grid h-10 w-10 cursor-pointer touch-manipulation place-items-center rounded-full border bg-[rgba(14,19,17,.66)] text-ivory/90 shadow-[0_4px_14px_rgba(0,0,0,.45),inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-md transition duration-200 hover:border-gold/60 hover:text-gold-hi active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold",
+        active ? "border-gold/80 text-gold-hi" : "border-white/[.12]",
+        className
+      )}
+    >
+      {children}
+    </button>
+  );
+}

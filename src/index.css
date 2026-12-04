@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+/* ====== Tema "Billiard Lounge": kaca gelap, kuningan sampanye, gading ====== */
+@theme {
+  --color-gold: #d7b46a;
+  --color-gold-hi: #f1dca3;
+  --color-gold-lo: #a9843f;
+  --color-ivory: #f3efe6;
+  --color-mute: #a7b2ac;
+  --color-felt: #7fc8a0;
+  --color-ink: #0b0f0d;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", ui-serif, Georgia, serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: #0b0d0c;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  color: var(--color-ivory);
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+canvas.game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+canvas.game.gl {
+  pointer-events: none;
+  background: #0a0b0a;
+}
+
+/* panel kaca */
+.glass {
+  background: linear-gradient(160deg, rgba(28, 36, 33, 0.9), rgba(11, 15, 14, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.6),
+    0 2px 0 rgba(255, 255, 255, 0.03) inset,
+    0 0 0 1px rgba(0, 0, 0, 0.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+/* garis emas tipis di tepi atas panel */
+.gold-rule {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(215, 180, 106, 0.75), transparent);
+  pointer-events: none;
+}
+.btn-gold {
+  background: linear-gradient(180deg, #f3e0a8 0%, #d9b66d 48%, #b8904a 100%);
+  color: #1c160a;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.2) inset,
+    0 6px 18px rgba(215, 180, 106, 0.22);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.btn-gold:hover {
+  filter: brightness(1.05);
+}
+.btn-felt {
+  background: linear-gradient(180deg, #2f7d59 0%, #1f5f43 100%);
+  color: var(--color-ivory);
+  border: 1px solid rgba(127, 200, 160, 0.35);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.15) inset;
+}
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--color-ivory);
+}
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(215, 180, 106, 0.45);
+}
+.tile {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.tile:hover {
+  border-color: rgba(215, 180, 106, 0.55);
+  background: linear-gradient(180deg, rgba(215, 180, 106, 0.1), rgba(255, 255, 255, 0.02));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(215, 180, 106, 0.12);
+}
+.well {
+  background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.35) 70%);
+  box-shadow: 0 0 0 1px rgba(215, 180, 106, 0.28) inset, 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.label-caps {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(215, 180, 106, 0.85);
+}
+.scroll-fade {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(215, 180, 106, 0.35) transparent;
+}
+
+.rot-ic {
+  animation: rot 2s ease-in-out infinite;
+}
+
+@keyframes rot {
+  0%,
+  30% {
+    transform: rotate(0);
+  }
+  70%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+/* muncul halus */
+.rise {
+  animation: rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .rot-ic {
+    animation: none;
+  }
+}
+
+@media (max-height: 420px) {
+  .card-pad {
+    padding: 12px 16px !important;
+    gap: 16px !important;
+  }
+}

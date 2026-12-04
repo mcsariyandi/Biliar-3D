@@ -1,0 +1,65 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build game (satu file HTML)
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 12.${{ github.run_number }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk "Biliar3D-v12.${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Biliar3D-v12.${{ github.run_number }}
+          path: Biliar3D-*.apk
+
+      - name: Publish ke Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v12.${{ github.run_number }}
+          name: Biliar 3D v12.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: Biliar3D-*.apk
+          body: |
+            APK otomatis dari commit ${{ github.sha }}.
+            Unduh file .apk di bawah lalu install (izinkan "Install dari sumber tidak dikenal" bila diminta).
+            Versi baru bisa langsung di-install di atas versi lama.

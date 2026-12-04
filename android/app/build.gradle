@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.muku.biliar3d'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.muku.biliar3d'
+        minSdk 26
+        targetSdk 35
+        // diisi otomatis oleh GitHub Action (nomor run), supaya APK baru bisa menimpa yang lama
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName(System.getenv('VERSION_NAME') ?: '12.0')
+    }
+
+    signingConfigs {
+        // kunci tetap di repo: semua APK punya tanda tangan sama, jadi update tinggal install di atasnya
+        app {
+            storeFile file('biliar3d.keystore')
+            storePassword 'biliar3d'
+            keyAlias 'biliar3d'
+            keyPassword 'biliar3d'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.app
+        }
+        debug {
+            signingConfig signingConfigs.app
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
