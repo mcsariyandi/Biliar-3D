@@ -372,7 +372,25 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     rec.t += dt; rec.frames.push(a); rec.times.push(rec.t);
   }
   const recEv = (k, v, pan, x, y, n, bx, by) => { if (rec) rec.ev.push({ t: rec.t, k, v, pan, x, y, n, bx, by }); };
-  function recStart() { rec = { frames: [], times: [], ev: [], t: 0, aim, mode, rules, swap: caromSwap }; recFrame(0); recEv("s", power); }
+  function recStart(pw) {
+    const c = balls[0];
+    // posisi & arah stik saat menyodok: dipakai untuk menampilkan ayunan stik di awal replay
+    rec = { frames: [], times: [], ev: [], t: 0, aim, mode, rules, swap: caromSwap, cue: c ? { x: c.x, y: c.y, aim, pw, sx: spinX, sy: spinY, el: elev } : null };
+    recFrame(0); recEv("s", pw);
+  }
+  /** Replay dimulai sebelum sodokan (waktu negatif) agar ayunan stik ikut terlihat. */
+  const CUE_PRE = 0.85;
+  const rpT0 = (r) => (r && r.cue ? -CUE_PRE : 0);
+  /** Stik saat replay: tarik ke belakang pelan, lalu dorong cepat sampai menyentuh bola tepat di t = 0. */
+  function replayCue() {
+    if (!rp || !rp.rec.cue || rp.t > 0.06) return null;
+    const q = rp.rec.cue, t = rp.t, back = 18 + q.pw * 80;
+    let pull;
+    if (t < -0.25) { const e = clamp((t + CUE_PRE) / (CUE_PRE - 0.25), 0, 1); pull = 6 + (back - 6) * (1 - Math.pow(1 - e, 3)); }
+    else if (t < 0) { const e = clamp((t + 0.25) / 0.25, 0, 1); pull = back * (1 - e * e); }
+    else pull = -t * 160; // sedikit ikut maju setelah menyentuh bola
+    return { x: q.x, y: q.y, aim: q.aim, pull, spinX: q.sx, spinY: q.sy, elev: q.el };
+  }
   function recEnd() {
     if (!rec) return;
     if (rec.frames.length > 2) { replays.push(rec); if (replays.length > 6) replays.shift(); }
@@ -383,7 +401,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     if (!replays.length) { if (onEnd) onEnd(); return false; }
     const i = idx == null ? replays.length - 1 : clamp(idx, 0, replays.length - 1);
     cineF = null;
-    rp = { rec: replays[i], idx: i, t: 0, i0: 0, ev: 0, slow: 1, speed: rp ? rp.speed : 1, paused: false, view: rpView(), onEnd: onEnd || (rp && rp.onEnd) || pendingOpen, end: 0 };
+    rp = { rec: replays[i], idx: i, t: rpT0(replays[i]), i0: 0, ev: 0, slow: 1, speed: rp ? rp.speed : 1, paused: false, view: rpView(), onEnd: onEnd || (rp && rp.onEnd) || pendingOpen, end: 0 };
     sinking = []; applyReplay(); camTouch(); notify(true);
     return true;
   }
@@ -458,7 +476,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     shotsInGame++;
     if (trick) trick.shots++;
     ballInHand = false; state = "moving"; movingT = 0; stopT = 0;
-    recStart();
+    recStart(pw);
     sfx.shot(pw); puff(c.x - Math.cos(aim) * R, c.y - Math.sin(aim) * R, 4 + Math.round(pw * 6), 40 + pw * 80); vib(8 + pw * 24);
     if (neon) { shakeAmp = Math.max(shakeAmp, 1 + pw * 3); neonHit(c.x, c.y, 300 + pw * 700); }
     camTouch(); spinX = spinY = 0; power = 0; elev = 0;
@@ -1530,7 +1548,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     const cueOn = !rp && gameActive && showCueStates[state] && c0 && c0.in;
     R3.render({
       time: now, balls: view, sinking,
-      cue: cueOn ? { x: c0.x, y: c0.y, aim, pull: power * 80, spinX, spinY, elev } : null,
+      cue: cueOn ? { x: c0.x, y: c0.y, aim, pull: power * 80, spinX, spinY, elev } : rp ? replayCue() : null,
       guide: (humanAim || (state === "netAim" && settings.guide)) && settings.guide && c0 && c0.in ? guideData() : null,
       bih: (humanAim || state === "netAim") && ballInHand && c0 && c0.in
         ? { x: c0.x, y: c0.y, pulse: 1 + 0.08 * Math.sin(now / 180), col: acc(), d: rules === "snooker" ? { x: SNL.baulkX, y: H / 2, r: SNL.dR } : null } : null,
@@ -1556,7 +1574,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     }
     drawOverlayUI();
     if (rp) { // bilah kemajuan replay
-      const prog = clamp(rp.t / rpDur(), 0, 1), bx = L.view.x + 10, bw = L.view.w - 20, by = L.view.y + L.view.h - 8;
+      const prog = clamp((rp.t - rpT0(rp.rec)) / (rpDur() - rpT0(rp.rec)), 0, 1), bx = L.view.x + 10, bw = L.view.w - 20, by = L.view.y + L.view.h - 8;
       rr(ctx, bx, by, bw, 4, 2); ctx.fillStyle = "rgba(255,255,255,.15)"; ctx.fill();
       rr(ctx, bx, by, Math.max(4, bw * prog), 4, 2); ctx.fillStyle = "#ef4444"; ctx.fill();
     }
@@ -1697,7 +1715,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     const s = {
       active: gameActive, rules, solo, canReplay: replays.length > 0 && !menuOpen && !overOpen, replaying: !!rp, paused: rp ? rp.paused : false,
       speed: rp ? rp.speed : 1, ridx: rp ? rp.idx : replays.length - 1, rcount: replays.length,
-      rprog: rp ? Math.round(clamp(rp.t / rpDur(), 0, 1) * 50) / 50 : 0,
+      rprog: rp ? Math.round(clamp((rp.t - rpT0(rp.rec)) / (rpDur() - rpT0(rp.rec)), 0, 1) * 50) / 50 : 0,
       cam: camMode, tilt: +camT.tilt.toFixed(2), yaw: +camT.yaw.toFixed(2), zoom: +camT.zoom.toFixed(2),
     };
     const sg = JSON.stringify(s);
@@ -1770,8 +1788,8 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     /* replay ke video: mulai ulang replay pada kecepatan 1× */
     replayForRecord() {
       if (!rp) startReplay(null); if (!rp) return 0;
-      rp.t = 0; rp.i0 = 0; rp.ev = 0; rp.paused = true; rp.speed = 1; rp.clip = clipEnd(rp.rec); sinking = []; trails = []; applyReplay(); notify(true);
-      return rp.clip / 0.35; // batas aman (gerak lambat sinematik memperpanjang durasi)
+      rp.t = rpT0(rp.rec); rp.i0 = 0; rp.ev = 0; rp.paused = true; rp.speed = 1; rp.clip = clipEnd(rp.rec); sinking = []; trails = []; applyReplay(); notify(true);
+      return (rp.clip + CUE_PRE) / 0.35; // batas aman (gerak lambat sinematik memperpanjang durasi)
     },
     replayGo() { if (rp) { rp.paused = false; notify(true); } },
     replayClipEnd() { if (rp) { rp.clip = 0; notify(true); } },
@@ -1790,8 +1808,8 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     replayAt: (i: number) => startReplay(i),
     closeReplay: () => closeReplay(),
     replaySpeed(v: number) { if (rp) { rp.speed = v; notify(true); } },
-    replayPause() { if (rp) { if (rp.paused && rp.t >= rp.rec.t) { rp.t = 0; rp.i0 = 0; rp.ev = 0; sinking = []; } rp.paused = !rp.paused; notify(true); } },
-    replayRestart() { if (rp) { rp.t = 0; rp.i0 = 0; rp.ev = 0; rp.paused = false; sinking = []; notify(true); } },
+    replayPause() { if (rp) { if (rp.paused && rp.t >= rp.rec.t) { rp.t = rpT0(rp.rec); rp.i0 = 0; rp.ev = 0; sinking = []; } rp.paused = !rp.paused; notify(true); } },
+    replayRestart() { if (rp) { rp.t = rpT0(rp.rec); rp.i0 = 0; rp.ev = 0; rp.paused = false; sinking = []; notify(true); } },
     /* kamera */
     setCamMode, setCam,
     resetCam() { camMode = "top"; applyCamMode(false); notify(true); },

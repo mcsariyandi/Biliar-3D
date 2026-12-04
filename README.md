@@ -30,7 +30,7 @@ atau duel online melawan teman maupun pemain acak.
 - Meja kayu berpernis, kain felt bertekstur, lubang berkedalaman, dan tiga lampu gantung.
 - Bola mengilap yang memantulkan cahaya lampu, bayangan lembut, dan efek kilau (bloom).
 - Kamera **Atas**, **3D Miring**, **Belakang Stik**, dan **Bebas** (cubit untuk zoom, putar dengan dua jari).
-- **Replay sinematik** dengan gerak lambat saat bola hampir masuk, dan bisa **direkam jadi video** (dari sodokan sampai bola masuk) untuk disimpan ke galeri atau dibagikan.
+- **Replay sinematik** dengan gerak lambat saat bola hampir masuk, lengkap dengan ayunan stik saat menyodok, dan bisa **direkam jadi video** (dari sodokan sampai bola masuk) untuk disimpan ke galeri atau dibagikan.
 - **Suasana ruangan**: Klasik, Bar, Mewah, dan Rooftop, dengan sorakan penonton saat pukulan bagus.
 - **Selalu lancar**: resolusi dan efek menyesuaikan kemampuan HP secara otomatis, jadi grafik Tinggi tetap mulus.
 - Tiga tingkat kualitas grafis (Tinggi, Sedang, Hemat) supaya lancar di HP apa pun.
