@@ -101,6 +101,14 @@ export function ModeIcon({ id, size = 26 }: { id: string; size?: number }) {
       return svg(cn(line, "text-[24px]"), <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="1" fill="currentColor" /><path d="M20 4l-6.5 6.5M20 4h-3.2M20 4v3.2" /></>, 1.5);
     case "time":
       return svg(cn(line, "text-[24px]"), <><circle cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.6 1.8M10 3h4M12 3v3M18.6 6.4l1.2-1.2" /></>, 1.5);
+    case "carom":
+      return (
+        <svg viewBox="0 0 40 40" {...s} aria-hidden="true">
+          <circle cx="13" cy="24" r="7" fill="#f4f2ea" /><circle cx="27" cy="24" r="7" fill="#f0c52c" /><circle cx="20" cy="12" r="7" fill="#cf2230" />
+        </svg>
+      );
+    case "career":
+      return svg(cn(line, "text-[24px]"), <><path d="M4 20h16M6 20V11l6-5 6 5v9" /><path d="M10 20v-5h4v5" /><path d="M12 3v3" /></>, 1.5);
     case "practice":
       return svg(cn(line, "text-[24px]"), <><path d="M3.5 20.5L15 9" strokeWidth="2.2" /><path d="M15 9l1.2-1.2" stroke="#8ecbff" strokeWidth="2.2" /><circle cx="18.5" cy="5.5" r="2.6" /></>, 1.5);
     default: return null;

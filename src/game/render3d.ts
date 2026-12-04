@@ -95,6 +95,7 @@ function radialTex(stops, size = 128) {
 const COL = [null, [244, 194, 13], [31, 79, 216], [216, 38, 47], [107, 47, 166], [242, 122, 15], [27, 138, 61], [122, 29, 29], [21, 21, 21]];
 const SCOL = { 1: [196, 24, 32], 16: [246, 206, 40], 17: [22, 122, 62], 18: [128, 72, 32], 19: [28, 80, 205], 20: [240, 130, 165], 21: [26, 26, 28] };
 export function ballStyle(n, rules) {
+  if (rules === "carom") return { col: n === 1 ? [242, 200, 40] : n === 2 ? [205, 30, 40] : [246, 244, 236], stripe: false, num: 0, plainCue: true };
   if (n === 0) return { col: [246, 244, 236], stripe: false, num: 0 };
   if (rules === "snooker") return { col: n <= 15 ? SCOL[1] : SCOL[n], stripe: false, num: 0 };
   return { col: COL[n > 8 ? n - 8 : n], stripe: n > 8, num: n };
@@ -119,7 +120,7 @@ function ballTexture(n, rules) {
   const aaS = 0.018, CR = 0.885, NR = 0.47;
   const CP = new Float32Array(Wc), SP = new Float32Array(Wc);
   for (let i = 0; i < Wc; i++) { const ph = (TAU * (i + 0.5)) / Wc; CP[i] = Math.cos(ph); SP[i] = Math.sin(ph); }
-  const plain = n !== 0 && !st.num;
+  const plain = (n !== 0 || st.plainCue) && !st.num;
   for (let j = 0; j < Hc; j++) {
     const th = (Math.PI * (j + 0.5)) / Hc, ct = Math.cos(th), sth = Math.sin(th);
     if (plain) { for (let i = 0; i < Wc; i++) { const o = (j * Wc + i) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255; } continue; }
@@ -127,7 +128,7 @@ function ballTexture(n, rules) {
       const dx = -CP[i] * sth, dy = ct, dz = SP[i] * sth;
       const qx = dx, qy = dy, qz = -dz;
       let r = col[0], g = col[1], b = col[2];
-      if (n === 0) {
+      if (n === 0 && !st.plainCue) {
         for (const D of DOTS) {
           const dd = qx * D[0] + qy * D[1] + qz * D[2], e = smooth(0.986, 0.99, dd);
           if (e > 0) { r += (200 - r) * e; g += (22 - g) * e; b += (36 - b) * e; }
@@ -261,11 +262,11 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
   let tableKey = "", neonMats = [];
   function setTable(p) {
     // p: { rules, neon, cloth:{h,s}, woodStops, neonA, neonB, pockets, R, headX, footX, snl, colourIds }
-    const key = JSON.stringify([p.rules === "snooker", p.neon, p.cloth, p.woodStops, p.neon ? [p.neonA, p.neonB] : 0, p.R, quality]);
+    const key = JSON.stringify([p.rules === "snooker" ? "s" : p.rules === "carom" ? "c" : "p", p.neon, p.cloth, p.woodStops, p.neon ? [p.neonA, p.neonB] : 0, p.R, quality, p.venue, p.crowd]);
     T = p;
     if (key === tableKey) return;
     tableKey = key;
-    disposeGroup(tableG); disposeGroup(lampG); neonMats = [];
+    disposeGroup(tableG); disposeGroup(lampG); neonMats = []; crowdG = null;
     const R = p.R, neon = p.neon;
     // lubang visual: snooker sedikit digeser keluar & diperbesar agar memotong rel seperti meja asli
     const PK = p.rules === "snooker"
@@ -336,6 +337,10 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
         c2.save(); c2.beginPath(); c2.rect(0, 0, W, H); c2.clip();
         c2.shadowColor = col; c2.shadowBlur = 26 * CS; c2.strokeStyle = rgbaH(col, a); c2.lineWidth = 6; c2.strokeRect(-3, -3, W + 6, H + 6); c2.restore();
       }
+    } else if (p.rules === "carom") {
+      c2.fillStyle = "rgba(255,255,255,.62)";
+      for (const px of [p.headX, W / 2, p.footX]) { c2.beginPath(); c2.arc(px, H / 2, 2.4, 0, TAU); c2.fill(); }
+      for (const py of [H / 2 - 76]) { c2.beginPath(); c2.arc(p.headX, py, 1.8, 0, TAU); c2.fill(); }
     } else {
       c2.strokeStyle = "rgba(255,255,255,.28)"; c2.lineWidth = 1;
       c2.beginPath(); c2.moveTo(p.headX, 4); c2.lineTo(p.headX, H - 4); c2.stroke();
@@ -366,8 +371,10 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     const cushTex = new THREE.CanvasTexture(ct); cushTex.colorSpace = THREE.SRGBColorSpace; cushTex.wrapS = cushTex.wrapT = THREE.RepeatWrapping;
     const cushMat = new THREE.MeshStandardMaterial({ map: cushTex, roughness: 0.92, side: THREE.DoubleSide, envMapIntensity: 0.25 });
     const prof = [[2.8, 0], [0.25, hn * 0.66], [0, hn * 0.9], [0.8, hn * 1.0], [2.4, HC], [DCU, HC + 0.25], [DCU, 0]];
-    const gc = PK[0].vr - 4, gm = PK[4].vr + 2;
-    const segs = [
+    const gc = PK.length ? PK[0].vr - 4 : 0, gm = PK.length ? PK[4].vr + 2 : 0;
+    const segs = !PK.length ? [
+      [0, 0, W, 0, 0, -1, -1, -1], [0, H, W, H, 0, 1, -1, -1], [0, 0, 0, H, -1, 0, -1, -1], [W, 0, W, H, 1, 0, -1, -1],
+    ] : [
       [gc, 0, W / 2 - gm, 0, 0, -1, 0, 4], [W / 2 + gm, 0, W - gc, 0, 0, -1, 4, 1],
       [gc, H, W / 2 - gm, H, 0, 1, 2, 5], [W / 2 + gm, H, W - gc, H, 0, 1, 5, 3],
       [0, gc, 0, H - gc, -1, 0, 0, 2], [W, gc, W, H - gc, 1, 0, 1, 3],
@@ -375,6 +382,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     const cushPos = [], cushUV = [];
     const backEnd = (ax, ay, ux, uy, nx, ny, pk, sign) => {
       // titik ujung belakang (d = DCU) yang menyentuh lingkaran lubang → rahang miring ke arah lubang
+      if (pk < 0) return sign < 0 ? -DCU : DCU; // meja karambol: bantalan bertemu di sudut (potongan 45°)
       const q = PK[pk], bx = ax + nx * DCU, by = ay + ny * DCU, r = q.vr + 1;
       const px = q.x - bx, py = q.y - by, t0 = px * ux + py * uy, perp2 = px * px + py * py - t0 * t0;
       if (perp2 >= r * r) return 0;
@@ -538,15 +546,17 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     }
 
     /* -- lantai -- */
+    const venue = neon ? "neon" : p.venue || "classic";
     const fc = mkCanvas(256, 256), f2 = fc.getContext("2d"), fim = f2.createImageData(256, 256), fr = rng(77);
-    for (let i = 0; i < 256 * 256; i++) {
+    for (let i = 0; i < 256 * 256 && venue === "classic" || i < 256 * 256 && venue === "neon"; i++) {
       const xx = i % 256, yy = (i / 256) | 0, dia = Math.abs(((xx + yy) % 64) - 32) + Math.abs(((xx - yy + 256) % 64) - 32) < 6 ? 1 : 0;
       const v = 46 + fr() * 20 + dia * 14;
       if (neon) { fim.data[i * 4] = v * 0.5; fim.data[i * 4 + 1] = v * 0.35; fim.data[i * 4 + 2] = v * 0.9; }
       else { fim.data[i * 4] = v * 0.6; fim.data[i * 4 + 1] = v * 0.42; fim.data[i * 4 + 2] = v * 0.36; }
       fim.data[i * 4 + 3] = 255;
     }
-    f2.putImageData(fim, 0, 0);
+    if (venue === "classic" || venue === "neon") f2.putImageData(fim, 0, 0);
+    else paintFloor(f2, venue, fr);
     const floorTex = new THREE.CanvasTexture(fc); floorTex.colorSpace = THREE.SRGBColorSpace; floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(40, 40); floorTex.anisotropy = maxAniso;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 1, envMapIntensity: 0.1 }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = -HB - HL; floor.receiveShadow = true; tableG.add(floor);
@@ -572,14 +582,118 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
       spots.forEach((s, i) => { s.color.set(i === 1 ? tintH(MG, 0.6) : tintH(CY, 0.6)); s.intensity = 0.9e5; });
       hemi.color.set(shadeH(MG, 0.5)); hemi.groundColor.set(0x050308); hemi.intensity = 0.45;
     } else {
-      scene.background = new THREE.Color(0x0a0b0a); scene.fog = new THREE.Fog(0x0a0b0a, 1500, 4400);
-      spots.forEach((s) => { s.color.set(0xfff0d8); s.intensity = 1.7e5; });
-      hemi.color.set(0x3a332b); hemi.groundColor.set(0x0a0908); hemi.intensity = 0.55;
+      const V2 = VENUES[venue] || VENUES.classic;
+      scene.background = new THREE.Color(V2.bg); scene.fog = new THREE.Fog(V2.bg, 2200, 7000);
+      spots.forEach((s) => { s.color.set(V2.lamp); s.intensity = 1.7e5 * V2.lampK; });
+      hemi.color.set(V2.sky); hemi.groundColor.set(0x0a0908); hemi.intensity = V2.hemi;
+      buildBackdrop(venue);
+      if (p.crowd) buildCrowd(venue);
     }
     buildEnv(clothAlb, neon, CY, MG, wood);
     applyQuality();
     forceShadow = true; lastSig = ""; tuneBloom();
   }
+  /* ====== Venue: dinding latar, lantai, penonton ====== */
+  const VENUES = {
+    classic: { bg: 0x0a0b0a, lamp: 0xfff0d8, lampK: 1, sky: 0x3a332b, hemi: 0.55, rim: "rgba(255,210,150,.5)" },
+    bar: { bg: 0x120b0a, lamp: 0xffe2bd, lampK: 0.95, sky: 0x4a2a22, hemi: 0.6, rim: "rgba(255,90,160,.55)" },
+    lux: { bg: 0x0b0d0b, lamp: 0xfff4e2, lampK: 1.12, sky: 0x3e3420, hemi: 0.62, rim: "rgba(255,220,140,.55)" },
+    rooftop: { bg: 0x050916, lamp: 0xf2f0ff, lampK: 1, sky: 0x223052, hemi: 0.5, rim: "rgba(120,170,255,.6)" },
+  };
+  function paintFloor(f2, venue, r) {
+    if (venue === "bar") { // papan kayu
+      for (let y = 0; y < 256; y += 32) {
+        f2.fillStyle = `rgb(${52 + r() * 14},${30 + r() * 8},${18 + r() * 6})`; f2.fillRect(0, y, 256, 32);
+        for (let k = 0; k < 20; k++) { f2.strokeStyle = `rgba(0,0,0,${0.08 + r() * 0.1})`; f2.beginPath(); const yy = y + r() * 32; f2.moveTo(0, yy); f2.lineTo(256, yy + (r() - 0.5) * 4); f2.stroke(); }
+        f2.fillStyle = "rgba(0,0,0,.5)"; f2.fillRect(0, y, 256, 1.5); f2.fillRect(((y * 7) % 256), y, 1.5, 32);
+      }
+    } else if (venue === "lux") { // karpet merah berpola
+      f2.fillStyle = "#3a0d10"; f2.fillRect(0, 0, 256, 256);
+      f2.strokeStyle = "rgba(200,150,70,.25)"; f2.lineWidth = 2;
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { f2.beginPath(); f2.arc(32 + i * 64, 32 + j * 64, 22, 0, TAU); f2.stroke(); f2.beginPath(); f2.moveTo(32 + i * 64, 4 + j * 64); f2.lineTo(60 + i * 64, 32 + j * 64); f2.lineTo(32 + i * 64, 60 + j * 64); f2.lineTo(4 + i * 64, 32 + j * 64); f2.closePath(); f2.stroke(); }
+      const im = f2.getImageData(0, 0, 256, 256); for (let i = 0; i < im.data.length; i += 4) { const v = (r() - 0.5) * 14; im.data[i] += v; im.data[i + 1] += v * 0.5; im.data[i + 2] += v * 0.5; } f2.putImageData(im, 0, 0);
+    } else { // ubin beton (rooftop)
+      f2.fillStyle = "#3a3d44"; f2.fillRect(0, 0, 256, 256);
+      const im = f2.getImageData(0, 0, 256, 256); for (let i = 0; i < im.data.length; i += 4) { const v = (r() - 0.5) * 22; im.data[i] += v; im.data[i + 1] += v; im.data[i + 2] += v; } f2.putImageData(im, 0, 0);
+      f2.fillStyle = "rgba(0,0,0,.45)"; for (let k = 0; k <= 256; k += 64) { f2.fillRect(k, 0, 2, 256); f2.fillRect(0, k, 256, 2); }
+    }
+  }
+  /** Dinding/latar melingkar jauh di sekitar meja (tekstur kanvas per venue). */
+  function buildBackdrop(venue) {
+    const Wc = 2048, Hc = 512, c = mkCanvas(Wc, Hc), x = c.getContext("2d"), r = rng(venue.length * 977);
+    if (venue === "rooftop") {
+      const g = x.createLinearGradient(0, 0, 0, Hc); g.addColorStop(0, "#02040c"); g.addColorStop(0.55, "#0b1530"); g.addColorStop(1, "#23324f");
+      x.fillStyle = g; x.fillRect(0, 0, Wc, Hc);
+      for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.6})`; x.fillRect(r() * Wc, r() * Hc * 0.45, 1.5, 1.5); }
+      for (let bx = 0; bx < Wc;) { // siluet gedung dengan jendela menyala
+        const bw = 40 + r() * 110, bh = 80 + r() * 260, top = Hc - bh;
+        x.fillStyle = `rgb(${8 + r() * 10},${10 + r() * 12},${20 + r() * 18})`; x.fillRect(bx, top, bw, bh);
+        for (let wy = top + 8; wy < Hc - 6; wy += 12) for (let wx = bx + 5; wx < bx + bw - 6; wx += 10) if (r() < 0.35) { x.fillStyle = r() < 0.8 ? "rgba(255,214,140,.85)" : "rgba(150,200,255,.8)"; x.fillRect(wx, wy, 4, 6); }
+        bx += bw + r() * 8;
+      }
+    } else {
+      const base = venue === "bar" ? "#3a1c16" : venue === "lux" ? "#0f2219" : "#1c1410";
+      x.fillStyle = base; x.fillRect(0, 0, Wc, Hc);
+      if (venue === "bar") { // bata
+        for (let y = 0; y < Hc; y += 18) for (let k = (y / 18) % 2 ? -20 : 0; k < Wc; k += 42) { x.fillStyle = `rgb(${70 + r() * 30},${30 + r() * 14},${22 + r() * 10})`; x.fillRect(k + 1, y + 1, 40, 16); }
+        const neonSign = (tx, ty, txt, col) => { x.save(); x.font = "bold 46px system-ui,sans-serif"; x.shadowColor = col; x.shadowBlur = 26; x.fillStyle = col; x.fillText(txt, tx, ty); x.shadowBlur = 10; x.fillStyle = "#fff"; x.globalAlpha = 0.65; x.fillText(txt, tx, ty); x.restore(); };
+        neonSign(180, 170, "BILIAR", "#ff3d9a"); neonSign(900, 150, "POOL ★ BAR", "#31c8ff"); neonSign(1560, 180, "8-BALL", "#ffb931");
+        for (const sx of [520, 1240, 1840]) { x.fillStyle = "#1a0f0a"; x.fillRect(sx, 250, 160, 8); for (let k = 0; k < 9; k++) { x.fillStyle = `hsl(${r() * 360},50%,${30 + r() * 25}%)`; x.fillRect(sx + 8 + k * 17, 210 + r() * 10, 9, 40); } }
+      } else if (venue === "lux") { // wallpaper damask + lampu dinding emas + tirai
+        x.strokeStyle = "rgba(200,170,90,.12)"; x.lineWidth = 2;
+        for (let i = 0; i < Wc; i += 64) for (let j = 0; j < Hc; j += 64) { x.beginPath(); x.ellipse(i + 32, j + 32, 14, 24, 0, 0, TAU); x.stroke(); }
+        for (const sx of [260, 760, 1260, 1760]) {
+          const g = x.createRadialGradient(sx, 190, 4, sx, 190, 110); g.addColorStop(0, "rgba(255,220,150,.75)"); g.addColorStop(1, "rgba(255,200,120,0)");
+          x.fillStyle = g; x.fillRect(sx - 120, 80, 240, 240); x.fillStyle = "#c9a55a"; x.fillRect(sx - 5, 190, 10, 26);
+        }
+        for (const cx of [10, 1010]) { const g = x.createLinearGradient(cx, 0, cx + 120, 0); g.addColorStop(0, "#4a0e14"); g.addColorStop(0.5, "#7a1a22"); g.addColorStop(1, "#3a0a10"); x.fillStyle = g; x.fillRect(cx, 0, 120, Hc); }
+      } else { // klasik: panel kayu + poster berbingkai + lampu dinding
+        for (let i = 0; i < Wc; i += 128) { x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(i, 0, 3, Hc); }
+        x.fillStyle = "#2a1c13"; x.fillRect(0, Hc * 0.62, Wc, Hc * 0.38);
+        for (const sx of [300, 980, 1640]) { x.fillStyle = "#6b5233"; x.fillRect(sx - 6, 130, 192, 152); x.fillStyle = `hsl(${r() * 360},25%,22%)`; x.fillRect(sx, 136, 180, 140); x.fillStyle = "rgba(255,240,210,.18)"; x.beginPath(); x.arc(sx + 90, 206, 36, 0, TAU); x.fill(); }
+        for (const sx of [640, 1320, 1990]) { const g = x.createRadialGradient(sx, 180, 2, sx, 180, 90); g.addColorStop(0, "rgba(255,200,130,.6)"); g.addColorStop(1, "rgba(255,180,110,0)"); x.fillStyle = g; x.fillRect(sx - 90, 90, 180, 180); }
+      }
+      const sh = x.createLinearGradient(0, 0, 0, Hc); sh.addColorStop(0, "rgba(0,0,0,.55)"); sh.addColorStop(0.5, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,0,.4)");
+      x.fillStyle = sh; x.fillRect(0, 0, Wc, Hc);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1); t.anisotropy = 4;
+    const g = new THREE.CylinderGeometry(2600, 2600, 1500, 64, 1, true);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, color: venue === "rooftop" ? 0xffffff : 0x8a8a8a }));
+    m.position.y = -HB - HL + 750; tableG.add(m);
+  }
+  /** Penonton: siluet berdiri/duduk di sekeliling meja (hanya terlihat dari sudut miring). */
+  function personTex(kind, rim, seed) {
+    const c = mkCanvas(128, 256), x = c.getContext("2d"), r = rng(seed);
+    const body = `rgb(${10 + r() * 14},${10 + r() * 12},${12 + r() * 14})`;
+    x.fillStyle = body;
+    const sit = kind === 2;
+    const headY = sit ? 92 : 34, shoulderY = headY + 26, w = 44 + r() * 14;
+    x.beginPath(); x.arc(64, headY, 17, 0, TAU); x.fill();
+    x.beginPath(); x.roundRect(64 - w / 2, shoulderY, w, sit ? 90 : 118, 18); x.fill();
+    if (!sit) { x.fillRect(64 - w / 2 + 4, shoulderY + 100, w / 2 - 6, 96); x.fillRect(66, shoulderY + 100, w / 2 - 6, 96); }
+    else { x.fillRect(40, 190, 48, 12); x.fillRect(46, 200, 6, 56); x.fillRect(76, 200, 6, 56); }
+    if (kind === 1) { x.fillRect(64 + w / 2 - 6, shoulderY + 20, 8, 46); x.fillStyle = "rgba(255,190,90,.6)"; x.fillRect(64 + w / 2 - 8, shoulderY + 10, 10, 14); }
+    x.globalCompositeOperation = "source-atop"; // cahaya tepi dari lampu meja
+    const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, rim); g.addColorStop(0.35, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 256);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  let crowdG = null;
+  function buildCrowd(venue) {
+    crowdG = new THREE.Group(); tableG.add(crowdG);
+    const r = rng(4242), rim = (VENUES[venue] || VENUES.classic).rim, texs = [0, 1, 2, 0, 1].map((k, i) => personTex(k, rim, 11 + i * 7));
+    const spots2 = [];
+    for (let i = 0; i < 18; i++) {
+      const a = r() * TAU, dd = 170 + r() * 380;
+      const px = Math.cos(a) * (W / 2 + F + dd), pz = Math.sin(a) * (H / 2 + F + dd * 0.85);
+      if (spots2.some((q) => Math.hypot(q[0] - px, q[1] - pz) < 110)) continue;
+      spots2.push([px, pz]);
+      const k = Math.floor(r() * texs.length), sc = 300 + r() * 50;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texs[k], color: 0xdddddd, fog: true, depthWrite: true, alphaTest: 0.5 }));
+      sp.center.set(0.5, 0); sp.scale.set(sc / 2, sc, 1); sp.position.set(px, -HB - HL, pz);
+      crowdG.add(sp);
+    }
+  }
+
   const glowStrip = (() => {
     const c = mkCanvas(4, 64), x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 64);
     g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,1)"); g.addColorStop(1, "rgba(255,255,255,0)");
@@ -736,6 +850,13 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
   const dArc = new THREE.Mesh(new THREE.RingGeometry(1, 1.03, 64, 1, Math.PI / 2, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
   dArc.rotation.x = -Math.PI / 2; dArc.renderOrder = 3; fxG.add(dArc);
 
+  /* ====== Tanda trick shot ====== */
+  const zoneDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7fe0a0, transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false }));
+  const zoneRing = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: dashRingTex, color: 0x9ff0b8, transparent: true, depthWrite: false, toneMapped: false }));
+  zoneDisc.renderOrder = zoneRing.renderOrder = 2; zoneDisc.visible = zoneRing.visible = false; fxG.add(zoneDisc, zoneRing);
+  const avoidG = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
+  const avoidPool = Array.from({ length: 4 }, () => { const m = new THREE.Mesh(avoidG, new THREE.MeshBasicMaterial({ color: 0xff4a4a, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false })); m.visible = false; m.renderOrder = 2; fxG.add(m); return m; });
+
   /* ====== Partikel (debu kapur / percikan neon) ====== */
   const NP = 240, pPos = new Float32Array(NP * 3), pCol = new Float32Array(NP * 4);
   const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 4));
@@ -862,7 +983,19 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     // bola
     for (const b of BM) { b.m.visible = false; b.blob.visible = false; if (b.halo) b.halo.visible = false; }
     const view = fr.balls;
-    for (let n = 0; n < BM.length; n++) { const b = view[n]; if (b && b.in) placeBall(n, b.x, b.y, ballR + (b.z || 0), b.M); }
+    const sw = fr.swap01 && BM.length === 3; // karambol: warna bola pemukul ikut pemain
+    for (let n = 0; n < BM.length; n++) { const b = view[n]; if (b && b.in) placeBall(sw && n < 2 ? 1 - n : n, b.x, b.y, ballR + (b.z || 0), b.M); }
+    // tanda trick shot: zona akhir bola putih & bola terlarang
+    const mk = fr.marks;
+    zoneDisc.visible = zoneRing.visible = !!(mk && mk.zone);
+    if (mk && mk.zone) { for (const m of [zoneDisc, zoneRing]) { m.position.set(mk.zone.x - W / 2, 0.25, mk.zone.y - H / 2); m.scale.setScalar(mk.zone.r); } }
+    avoidPool.forEach((m, i) => { const b = mk && mk.avoid[i]; m.visible = !!b; if (b) { m.position.set(b.x - W / 2, 0.28, b.y - H / 2); m.scale.setScalar(ballR * 1.9); } });
+    if (crowdG) {
+      const dy = (camera.matrixWorld.elements[9] || 0); crowdG.visible = Math.abs(dy) < 0.86;
+      // penonton di sisi kamera (antara kamera dan meja) disembunyikan agar tidak menutupi meja
+      const cx = camera.position.x, cz = camera.position.z, cl = Math.hypot(cx, cz) || 1;
+      for (const sp of crowdG.children) { const pl = Math.hypot(sp.position.x, sp.position.z) || 1; sp.visible = (sp.position.x * cx + sp.position.z * cz) / (pl * cl) < 0.25; }
+    }
     for (const s of fr.sinking) {
       const e = clamp(s.t / 0.42, 0, 1), em = 1 - Math.pow(1 - Math.min(1, e * 1.6), 2), drop = smooth(0.35, 1, e);
       const b = view[s.n] || { M: [1, 0, 0, 0, 1, 0, 0, 0, 1] };

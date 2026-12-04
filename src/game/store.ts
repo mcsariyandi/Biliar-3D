@@ -20,6 +20,10 @@ export type Profile = {
   xp: number;
   ach: Record<string, number>;
   online: Record<string, { w: number; l: number; t: number }>;
+  /** v13: rating peringkat (Elo), karier, rekor tantangan harian */
+  rating: number; ranked: { w: number; l: number };
+  career: { stage: number; wins: Record<string, number> };
+  daily: Record<string, { shots: number; ms: number }>;
 };
 
 const KEY = "biliar8.profile.v1";
@@ -29,6 +33,7 @@ const blank = (): Profile => ({
   totals: { shots: 0, pots: 0, fouls: 0, scratches: 0, playMs: 0, games: 0, wins: 0, losses: 0, bestRun: 0, snookerHighBreak: 0, snookerPoints: 0 },
   modes: {}, trick: {}, timeBest: 0, tour: { titles: 0, played: 0, saved: null }, history: [],
   xp: 0, ach: {}, online: {},
+  rating: 1000, ranked: { w: 0, l: 0 }, career: { stage: 0, wins: {} }, daily: {},
 });
 
 function load(): Profile {
@@ -44,6 +49,10 @@ function load(): Profile {
       d.history = Array.isArray(raw.history) ? raw.history.slice(0, 30) : [];
       d.ach = raw.ach && typeof raw.ach === "object" ? raw.ach : {};
       d.online = raw.online && typeof raw.online === "object" ? raw.online : {};
+      d.rating = Number.isFinite(raw.rating) ? raw.rating : 1000;
+      d.ranked = raw.ranked && typeof raw.ranked === "object" ? { w: raw.ranked.w || 0, l: raw.ranked.l || 0 } : { w: 0, l: 0 };
+      d.career = raw.career && typeof raw.career === "object" ? { stage: raw.career.stage || 0, wins: raw.career.wins || {} } : { stage: 0, wins: {} };
+      d.daily = raw.daily && typeof raw.daily === "object" ? raw.daily : {};
       // pemain lama: XP awal dihitung dari statistik yang sudah ada
       d.xp = Number.isFinite(raw.xp) ? raw.xp : d.totals.wins * 100 + d.totals.losses * 30 + d.totals.pots * 5;
     }
@@ -182,4 +191,60 @@ export function recordTimeBest(score: number) {
 
 export function totalStars() {
   return Object.values(profile.trick).reduce((s, v) => s + (v || 0), 0);
+}
+
+/* ====== Peringkat online (Elo) ====== */
+export const TIERS = [
+  { id: "bronze", min: 0 }, { id: "silver", min: 950 }, { id: "gold", min: 1100 }, { id: "platinum", min: 1250 }, { id: "diamond", min: 1400 },
+];
+export const tierOf = (r = profile.rating) => [...TIERS].reverse().find((t) => r >= t.min)!.id;
+/** Perbarui rating setelah game peringkat; kembalikan perubahan poin. */
+export function rateGame(opp: number, won: boolean) {
+  const exp = 1 / (1 + Math.pow(10, (opp - profile.rating) / 400)), k = profile.ranked.w + profile.ranked.l < 10 ? 40 : 28;
+  const d = Math.round(k * ((won ? 1 : 0) - exp));
+  profile.rating = Math.max(100, profile.rating + d);
+  if (won) profile.ranked.w++; else profile.ranked.l++;
+  save();
+  return d;
+}
+
+/* ====== Karier ====== */
+export function careerWin(stage: number, id: string) {
+  profile.career.wins[id] = (profile.career.wins[id] || 0) + 1;
+  if (stage >= profile.career.stage) profile.career.stage = stage + 1;
+  addXp(80);
+  save();
+}
+
+/* ====== Tantangan harian ====== */
+export function recordDaily(key: string, shots: number, ms: number) {
+  const o = profile.daily[key];
+  const best = !o || shots < o.shots || (shots === o.shots && ms < o.ms);
+  if (best) profile.daily[key] = { shots, ms };
+  const keys = Object.keys(profile.daily).sort();
+  while (keys.length > 60) delete profile.daily[keys.shift()!];
+  addXp(30);
+  save();
+  return best;
+}
+export const dailyStreak = () => {
+  let n = 0; const d = new Date();
+  for (;;) {
+    const k = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+    if (!profile.daily[k]) break; n++; d.setDate(d.getDate() - 1);
+  }
+  return n;
+};
+
+/* ====== Level buatan sendiri (editor) ====== */
+const MY_KEY = "biliar3d.mylevels";
+export type MyLevel = { code: string; name: string; t: number };
+export function myLevels(): MyLevel[] { try { return JSON.parse(localStorage.getItem(MY_KEY) || "[]"); } catch { return []; } }
+export function saveMyLevel(code: string, name: string) {
+  const l = myLevels().filter((x) => x.code !== code);
+  l.unshift({ code, name: name.slice(0, 24), t: Date.now() });
+  try { localStorage.setItem(MY_KEY, JSON.stringify(l.slice(0, 40))); } catch { /* abaikan */ }
+}
+export function removeMyLevel(code: string) {
+  try { localStorage.setItem(MY_KEY, JSON.stringify(myLevels().filter((x) => x.code !== code))); } catch { /* abaikan */ }
 }

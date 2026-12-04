@@ -7,9 +7,13 @@ atau duel online melawan teman maupun pemain acak.
 - **8-Ball** — masukkan semua bola kelompokmu (penuh 1–7 atau belang 9–15), lalu bola 8.
 - **9-Ball** — selalu kenai bola bernomor terkecil dulu; masukkan bola 9 untuk menang.
 - **Snooker** — 15 merah dan 6 bola warna, lengkap dengan aturan foul, break, dan black ball penentu.
+- **Karambol 3 bantalan** — meja tanpa lubang; kenai dua bola lain setelah bola pemukul menyentuh bantalan minimal 3 kali.
 - **Neon Pool** — 8-Ball di meja bercahaya neon dengan jejak bola dan gelombang kejut.
+- **Karier** — kalahkan 12 lawan dari pos ronda kampung sampai final dunia di Las Vegas. Tiap lawan punya gaya main sendiri: agresif, bertahan, atau jago spin.
 - **Turnamen** — 8 pemain sistem gugur, lawan makin kuat tiap babak.
-- **Trick Shot** — 10 tantangan, raih ★★★ dengan tembakan sesedikit mungkin.
+- **Trick Shot** — 40 level di 4 dunia (Dasar, Pantulan & Syarat, Spin & Massé, Jump & Ahli) yang terbuka dengan mengumpulkan bintang. Ada level bersyarat: wajib memantul, urut nomor, satu pukulan, bola terlarang, dan bola putih harus berhenti di zona.
+- **Tantangan Harian** — satu level baru setiap hari dengan papan skor online.
+- **Editor Level** — susun bolamu sendiri, uji, simpan, lalu bagikan lewat kode level.
 - **Time Attack** — kumpulkan skor sebanyak-banyaknya dalam 90 detik.
 - **Latihan** — meja bebas tanpa aturan.
 
@@ -18,13 +22,16 @@ atau duel online melawan teman maupun pemain acak.
 - **Room dengan kode** — buat room, bagikan kode 4 huruf, teman tinggal bergabung. Bisa beda jaringan.
 - Batas waktu **45 detik** per giliran, **emote** untuk menyapa lawan, dan stik serta garis bidik lawan terlihat langsung.
 - **Lanjut main** — koneksi putus atau aplikasi tertutup? Buka lagi dan tekan *Lanjutkan*.
+- **Peringkat** — Main cepat memakai rating: naik dari Perunggu, Perak, Emas, Platinum, sampai Berlian. Lawan dicari yang rating-nya mirip.
+- **Mode penonton** — masukkan kode room teman untuk menonton pertandingannya secara langsung.
 - **Rekor** menang–kalah terhadap setiap lawan.
 
 ## Grafik & kamera
 - Meja kayu berpernis, kain felt bertekstur, lubang berkedalaman, dan tiga lampu gantung.
 - Bola mengilap yang memantulkan cahaya lampu, bayangan lembut, dan efek kilau (bloom).
 - Kamera **Atas**, **3D Miring**, **Belakang Stik**, dan **Bebas** (cubit untuk zoom, putar dengan dua jari).
-- **Replay sinematik** dengan gerak lambat saat bola hampir masuk.
+- **Replay sinematik** dengan gerak lambat saat bola hampir masuk, dan bisa **direkam jadi video** untuk disimpan ke galeri atau dibagikan.
+- **Suasana ruangan**: Klasik, Bar, Mewah, dan Rooftop, lengkap dengan penonton yang bertepuk tangan saat pukulan bagus.
 - Tiga tingkat kualitas grafis (Tinggi, Sedang, Hemat) supaya lancar di HP apa pun.
 
 ## Teknik pukulan
@@ -37,8 +44,10 @@ atau duel online melawan teman maupun pemain acak.
 - **17 pencapaian**, mulai dari kemenangan pertama hingga massé yang masuk.
 - **Stik koleksi** yang terbuka bertahap: Klasik, Maple, Ebony, Carbon, Gold, dan Ice.
 - Kustomisasi warna kain, kayu meja, dan warna neon.
-- Statistik lengkap: akurasi, rentetan terbaik, break snooker, rekor Time Attack.
+- Statistik lengkap: akurasi, rentetan terbaik, break snooker, rekor Time Attack, rating, progres karier, dan rentetan Tantangan Harian.
 
 ## Lainnya
 - Tersedia dalam bahasa **Indonesia**, **English**, dan **日本語**.
 - Efek suara yang mengikuti posisi kamera dan getaran yang terasa saat memukul.
+- **Musik latar** (Lounge, Chill, Neon) atau **musikmu sendiri** dari penyimpanan HP.
+- Efek suara, suara penonton, dan musik masing-masing bisa diatur volumenya atau dimatikan.

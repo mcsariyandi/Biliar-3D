@@ -15,6 +15,11 @@ export class Sfx {
   rumO: any = null;
   rollLfo: any = null;
   last: Record<string, number> = {};
+  /** kanal penonton (tepuk tangan, gumam, "oooh") & musik — volume terpisah dari efek suara */
+  crowd: any = null;
+  music: any = null;
+  vol = { sfx: 1, crowd: 0.8, music: 0.5 };
+  recDest: any = null;
 
   /** Harus dipanggil dari gestur pengguna agar audio aktif. */
   init() {
@@ -36,6 +41,9 @@ export class Sfx {
         comp.connect(c.destination);
         this.bus = c.createGain();
         this.bus.connect(this.master);
+        this.crowd = c.createGain(); this.crowd.connect(this.master);
+        this.music = c.createGain(); this.music.connect(c.destination);
+        this.applyVol();
         // reverb ruangan kecil (balai biliar)
         const rev = c.createConvolver();
         rev.buffer = this.makeIR(c);
@@ -57,6 +65,40 @@ export class Sfx {
     return this.ctx;
   }
 
+  setVolumes(v: { sfx?: number; crowd?: number; music?: number }) { Object.assign(this.vol, v); this.applyVol(); }
+  private applyVol() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.bus?.gain.setTargetAtTime(this.vol.sfx, t, 0.05);
+    this.crowd?.gain.setTargetAtTime(this.vol.crowd, t, 0.05);
+    this.music?.gain.setTargetAtTime(this.vol.music, t, 0.08);
+  }
+  /** Aliran audio (efek + penonton) untuk direkam bersama video replay. */
+  stream() {
+    const c = this.init(); if (!c || !c.createMediaStreamDestination) return null;
+    if (!this.recDest) { this.recDest = c.createMediaStreamDestination(); this.master.connect(this.recDest); }
+    return this.recDest.stream;
+  }
+  /** Tujuan suara penonton (dengan panning). */
+  private cdest(c: any, pan: number) {
+    if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan || 0, -1, 1); p.connect(this.crowd); return p; }
+    return this.crowd;
+  }
+  /** Penonton terkesiap "oooh" (bola nyaris masuk): beberapa suara vokal berformant yang turun nadanya. */
+  ooh() {
+    if (!this.thr("ooh", 1500)) return;
+    const c = this.ready(); if (!c || !this.crowd) return;
+    const t0 = c.currentTime + 0.05;
+    for (let i = 0; i < 9; i++) {
+      const t = t0 + Math.random() * 0.12, f = 140 + Math.random() * 120, dur = 0.9 + Math.random() * 0.4;
+      const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(f * 1.1, t); o.frequency.exponentialRampToValueAtTime(f * 0.82, t + dur);
+      const f1 = c.createBiquadFilter(); f1.type = "bandpass"; f1.frequency.value = 520 + Math.random() * 80; f1.Q.value = 6;
+      const f2 = c.createBiquadFilter(); f2.type = "bandpass"; f2.frequency.value = 900 + Math.random() * 120; f2.Q.value = 8;
+      const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+      o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.connect(this.cdest(c, (Math.random() * 2 - 1) * 0.8));
+      o.start(t); o.stop(t + dur + 0.05);
+    }
+  }
   close() {
     try {
       this.ctx && this.ctx.close();
@@ -66,6 +108,7 @@ export class Sfx {
     this.ctx = null;
     this.rollG = null;
     this.amb = null;
+    this.recDest = null; this.crowd = null; this.music = null;
     this.bufs = {};
     this.noiseB = null;
   }
@@ -343,7 +386,7 @@ export class Sfx {
       const u = Math.random(), t = t0 + Math.pow(u, 1.25) * dur, env = Math.min(1, (t - t0) / 0.35) * Math.max(0, 1 - (t - t0) / dur);
       if (env <= 0.02) continue;
       const pan = (Math.random() * 2 - 1) * 0.85, f = 900 + Math.random() * 1700;
-      this.noise(c, this.dest(c, pan), t, 0.012 + Math.random() * 0.022, (0.05 + Math.random() * 0.07) * env * (0.5 + 0.5 * strength), "bandpass", f, 1.1 + Math.random());
+      this.noise(c, this.crowd ? this.cdest(c, pan) : this.dest(c, pan), t, 0.012 + Math.random() * 0.022, (0.05 + Math.random() * 0.07) * env * (0.5 + 0.5 * strength), "bandpass", f, 1.1 + Math.random());
     }
   }
 
@@ -415,7 +458,7 @@ export class Sfx {
         const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
         const g = c.createGain(); g.gain.value = vol; s.connect(fl); fl.connect(g); s.start(0, Math.random()); return g;
       };
-      const out = c.createGain(); out.gain.value = 0; out.connect(this.master);
+      const out = c.createGain(); out.gain.value = 0; out.connect(this.crowd || this.master);
       mk("lowpass", 170, 0.5, 0.11).connect(out);
       // gumam: pita suara manusia, amplitudonya bergelombang pelan
       const mur = mk("bandpass", 480, 0.9, 0.05), mg = c.createGain(); mg.gain.value = 0.6;

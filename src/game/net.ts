@@ -71,9 +71,11 @@ class MqttWs {
   handle(type: number, body: Uint8Array) {
     if (type === 2) { // CONNACK
       if (body[1] !== 0) { this.ws?.close(); return; }
-      const subs: number[] = [this.pid >> 8, this.pid & 255]; this.pid++;
-      for (const s of this.subs) subs.push(...str(s), 0);
-      this.ws!.send(packet(0x82, subs));
+      if (this.subs.length) { // SUBSCRIBE tanpa topik melanggar protokol: broker akan memutus koneksi
+        const subs: number[] = [this.pid >> 8, this.pid & 255]; this.pid++;
+        for (const s of this.subs) subs.push(...str(s), 0);
+        this.ws!.send(packet(0x82, subs));
+      }
       this.ready = true; this.backoff = 1500;
       clearInterval(this.ping); this.ping = window.setInterval(() => { try { this.ws?.send(new Uint8Array([0xc0, 0])); } catch { /* abaikan */ } }, 25000);
       this.onState();
@@ -82,9 +84,9 @@ class MqttWs {
       this.onMsg(topic, td.decode(body.slice(2 + tl)));
     }
   }
-  publish(topic: string, payload: string) {
+  publish(topic: string, payload: string, retain = false) {
     if (!this.ready || !this.ws) return false;
-    try { this.ws.send(packet(0x30, [...str(topic), ...te.encode(payload)])); return true; } catch { return false; }
+    try { this.ws.send(packet(retain ? 0x31 : 0x30, [...str(topic), ...te.encode(payload)])); return true; } catch { return false; }
   }
   close() {
     this.dead = true; clearTimeout(this.retry); clearInterval(this.ping);
@@ -102,6 +104,7 @@ function deviceId() {
 }
 export type LinkEvents = {
   onMessage: (t: string, d: any) => void;
+  onSpec?: () => void;
   onStatus?: (s: { server: boolean; peer: boolean }) => void;
 };
 
@@ -123,10 +126,12 @@ export class Link {
   constructor(public code: string, public role: Role, public ev: LinkEvents) {
     const mine = `${TOPIC}/${code}/${role}`, theirs = `${TOPIC}/${code}/${role === "host" ? "guest" : "host"}`;
     this.mine = mine;
-    this.conns = brokerList().map((u) => new MqttWs(u, [theirs], (_t, p) => this.recv(p), () => this.status()));
+    this.specTopic = `${TOPIC}/${code}/spec`;
+    this.conns = brokerList().map((u) => new MqttWs(u, role === "host" ? [theirs, this.specTopic] : [theirs], (t, p) => (t === this.specTopic ? this.ev.onSpec?.() : this.recv(p)), () => this.status()));
     this.timers.push(window.setInterval(() => this.tick(), 700));
   }
   mine: string;
+  specTopic: string;
   status() {
     const server = this.conns.some((c) => c.ready), peer = Date.now() - this.lastSeen < 7000;
     if (server !== this.server || peer !== this.peer) { this.server = server; this.peer = peer; this.ev.onStatus?.({ server, peer }); }
@@ -201,25 +206,26 @@ export class Link {
 }
 
 /* ---------- Matchmaking: cari lawan acak yang sedang mencari di mode yang sama ---------- */
-export type MatchInfo = { role: Role; code: string; oppName: string };
-type MmMsg = { t: "seek" | "offer" | "accept"; i: string; v: number; to?: string; code?: string; name?: string };
+export type MatchInfo = { role: Role; code: string; oppName: string; oppRating: number };
+type MmMsg = { t: "seek" | "offer" | "accept"; i: string; v: number; to?: string; code?: string; name?: string; r?: number };
 
 export class Matchmaker {
   id = Math.random().toString(36).slice(2, 10);
   conns: MqttWs[];
   topic: string;
   timer = 0;
-  seekers = new Map<string, { t: number; name: string }>();
+  seekers = new Map<string, { t: number; name: string; r: number }>();
+  t0 = Date.now();
   tried = new Map<string, number>();
   pending: { to: string; code: string; t: number } | null = null;
   done = false;
-  constructor(public mode: string, public name: string, public ev: { onMatch: (m: MatchInfo) => void; onCount?: (n: number, server: boolean) => void }) {
+  constructor(public mode: string, public name: string, public rating: number, public ev: { onMatch: (m: MatchInfo) => void; onCount?: (n: number, server: boolean) => void }) {
     this.topic = `${TOPIC}/mm/${mode}`;
     this.conns = brokerList().map((u) => new MqttWs(u, [this.topic], (_t, p) => this.recv(p), () => this.count()));
     this.timer = window.setInterval(() => this.tick(), 1100);
   }
   private pub(o: Partial<MmMsg>) {
-    const s = JSON.stringify({ ...o, i: this.id, v: NET_VERSION, name: this.name });
+    const s = JSON.stringify({ ...o, i: this.id, v: NET_VERSION, name: this.name, r: this.rating });
     for (const c of this.conns) c.publish(this.topic, s);
   }
   private count() { this.ev.onCount?.(this.seekers.size, this.conns.some((c) => c.ready)); }
@@ -231,7 +237,10 @@ export class Matchmaker {
     if (this.pending && now - this.pending.t > 3500) { this.tried.set(this.pending.to, now); this.pending = null; }
     if (!this.pending) {
       // pasangan ditentukan id: id lebih kecil menawarkan room (jadi host), id lebih besar menerima (tamu)
-      const cand = [...this.seekers.entries()].filter(([k]) => k > this.id && now - (this.tried.get(k) || 0) > 10000).sort((a, b) => b[1].t - a[1].t)[0];
+      // peringkat: utamakan lawan dengan rating dekat; jendela melebar seiring lama mencari
+      const win = 150 + ((now - this.t0) / 1000) * 15;
+      const cand = [...this.seekers.entries()].filter(([k, v]) => k > this.id && now - (this.tried.get(k) || 0) > 10000 && Math.abs(v.r - this.rating) <= win)
+        .sort((a, b) => Math.abs(a[1].r - this.rating) - Math.abs(b[1].r - this.rating))[0];
       if (cand) {
         this.pending = { to: cand[0], code: newRoomCode(), t: now };
         this.pub({ t: "offer", to: cand[0], code: this.pending.code });
@@ -244,13 +253,14 @@ export class Matchmaker {
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || m.i === this.id || this.done || m.v !== NET_VERSION) return;
     const nm = String(m.name || "").slice(0, 14);
-    if (m.t === "seek") { this.seekers.set(m.i, { t: Date.now(), name: nm }); this.count(); }
+    const rr = Number(m.r) || 1000;
+    if (m.t === "seek") { this.seekers.set(m.i, { t: Date.now(), name: nm, r: rr }); this.count(); }
     else if (m.t === "offer" && m.to === this.id && m.code) {
       const code = m.code, to = m.i;
       for (let k = 0; k < 3; k++) window.setTimeout(() => this.pub({ t: "accept", to, code }), k * 350);
-      this.finish({ role: "guest", code, oppName: nm });
+      this.finish({ role: "guest", code, oppName: nm, oppRating: rr });
     } else if (m.t === "accept" && m.to === this.id && this.pending && m.code === this.pending.code) {
-      this.finish({ role: "host", code: m.code, oppName: nm });
+      this.finish({ role: "host", code: m.code, oppName: nm, oppRating: rr });
     }
   }
   private finish(r: MatchInfo) {
@@ -264,3 +274,61 @@ export class Matchmaker {
     this.conns.forEach((c) => c.close());
   }
 }
+
+
+/* ---------- Mode penonton: dengarkan pesan kedua pemain di sebuah room ---------- */
+export class Spectator {
+  conns: MqttWs[];
+  id = Math.random().toString(36).slice(2, 10);
+  last = new Map<string, number>();     // nomor urut terakhir per pengirim
+  hold = new Map<string, Map<number, any>>();
+  lastN = new Map<string, number>();
+  timer = 0; synced = false; seen = 0;
+  constructor(public code: string, public ev: { onMessage: (t: string, d: any, from: 0 | 1) => void; onStatus?: (server: boolean) => void }) {
+    const host = `${TOPIC}/${code}/host`, guest = `${TOPIC}/${code}/guest`, spec = `${TOPIC}/${code}/spec`;
+    this.conns = brokerList().map((u) => new MqttWs(u, [host, guest], (t, p) => this.recv(t === host ? 0 : 1, p), () => this.ev.onStatus?.(this.conns.some((c) => c.ready))));
+    const hello = () => { if (!this.synced) for (const c of this.conns) c.publish(spec, JSON.stringify({ t: "shello", i: this.id })); };
+    this.timer = window.setInterval(hello, 2500); window.setTimeout(hello, 600);
+  }
+  private recv(from: 0 | 1, raw: string) {
+    let m: any; try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m.i !== "string" || m.t === "hb" || m.t === "ack") return;
+    this.seen = Date.now();
+    if (m.t === "specsync") { this.synced = true; this.ev.onMessage("specsync", m.d, from); return; }
+    if (!m.s) { // tidak andal: buang duplikat / usang
+      if (m.n <= (this.lastN.get(m.i) || 0)) return;
+      this.lastN.set(m.i, m.n); this.ev.onMessage(m.t, m.d, from); return;
+    }
+    const last = this.last.get(m.i);
+    if (last == null) { this.last.set(m.i, m.s); this.ev.onMessage(m.t, m.d, from); return; } // mulai mengikuti dari pesan ini
+    if (m.s <= last) return;
+    const h = this.hold.get(m.i) || new Map(); this.hold.set(m.i, h); h.set(m.s, m);
+    let cur = last;
+    while (h.has(cur + 1)) { const x = h.get(cur + 1); h.delete(cur + 1); cur++; this.ev.onMessage(x.t, x.d, from); }
+    this.last.set(m.i, cur);
+    if (h.size > 20) { const k = Math.min(...h.keys()); this.last.set(m.i, k - 1); } // lompati celah yang hilang
+  }
+  close() { clearInterval(this.timer); this.conns.forEach((c) => c.close()); }
+}
+
+/* ---------- Papan skor Tantangan Harian (pesan "retained" per pemain di broker) ---------- */
+export type DailyEntry = { name: string; shots: number; ms: number; u: string };
+export function postDaily(key: string, e: DailyEntry) {
+  const topic = `${TOPIC}/daily/${key}/${e.u}`, conns = brokerList().map((u) => new MqttWs(u, [], () => {}, () => {}));
+  let tries = 0;
+  const t = window.setInterval(() => {
+    let sent = false;
+    for (const c of conns) if (c.ready) sent = c.publish(topic, JSON.stringify(e), true) || sent;
+    if (sent || ++tries > 20) { clearInterval(t); window.setTimeout(() => conns.forEach((c) => c.close()), 800); }
+  }, 400);
+}
+export function fetchDaily(key: string, ms = 3500): Promise<DailyEntry[]> {
+  return new Promise((res) => {
+    const got = new Map<string, DailyEntry>();
+    const conns = brokerList().map((u) => new MqttWs(u, [`${TOPIC}/daily/${key}/+`], (_t, p) => {
+      try { const e = JSON.parse(p); if (e && e.u && Number.isFinite(e.shots)) { const o = got.get(e.u); if (!o || e.shots < o.shots || (e.shots === o.shots && e.ms < o.ms)) got.set(e.u, e); } } catch { /* abaikan */ }
+    }, () => {}));
+    window.setTimeout(() => { conns.forEach((c) => c.close()); res([...got.values()].sort((a, b) => a.shots - b.shots || a.ms - b.ms).slice(0, 30)); }, ms);
+  });
+}
+export const myDeviceId = () => deviceId();

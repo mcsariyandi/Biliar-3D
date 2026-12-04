@@ -1,19 +1,27 @@
 /* Level Trick Shot. Setiap level sudah diverifikasi dengan solver fisika (sapu semua sudut & tenaga):
    `ideal` = jumlah tembakan minimum yang ditemukan solver. Bintang: ≤ ideal+1 = 3★, ≤ ideal+3 = 2★, ≤ maxShots = 1★. */
 import type { Lang } from "../i18n";
+import EXTRA from "./levels-extra.json";
+import DAILY from "./levels-daily.json";
 
 type L3 = Record<Lang, string>;
+/** Syarat khusus level: bola terlarang, zona akhir bola putih, wajib pantulan, wajib berurutan, batas tembakan. */
+export type Cond = { avoid?: number[]; zone?: { x: number; y: number; r: number }; bank?: boolean; order?: boolean; max?: number };
+export type Tools = { spin?: boolean; masse?: boolean; jump?: boolean };
 export type Level = {
   id: string;
+  world: number;
   name: L3;
-  hint: L3;
+  hint?: L3;
   cue: { x: number; y: number };
   balls: { n: number; x: number; y: number }[];
   ideal: number;
+  cond?: Cond;
+  tools?: Tools;
 };
 
 const mk = (id: string, name: L3, hint: L3, ideal: number, cue: { x: number; y: number }, balls: Level["balls"]): Level => ({
-  id, name, hint, ideal, cue, balls,
+  id, world: 1, name, hint, ideal, cue, balls,
 });
 
 export const LEVELS: Level[] = [
@@ -59,5 +67,49 @@ export const LEVELS: Level[] = [
     6, { x: 120, y: 120 }, [{ n: 1, x: 260, y: 300 }, { n: 2, x: 340, y: 210 }, { n: 3, x: 420, y: 120 }, { n: 4, x: 500, y: 230 }, { n: 5, x: 580, y: 340 }, { n: 6, x: 660, y: 250 }, { n: 7, x: 740, y: 160 }, { n: 8, x: 820, y: 70 }, { n: 9, x: 800, y: 390 }]),
 ];
 
-export const maxShots = (l: Level) => l.ideal + 4;
+LEVELS.push(...(EXTRA as unknown as Level[]));
+
+/** Dunia Trick Shot & total bintang yang dibutuhkan untuk membukanya. */
+export const WORLDS = [
+  { n: 1, need: 0 }, { n: 2, need: 15 }, { n: 3, need: 40 }, { n: 4, need: 70 },
+];
+export const levelsOf = (w: number) => LEVELS.map((l, i) => ({ l, i })).filter((x) => x.l.world === w);
+
+/** Tantangan harian: satu level per hari dari kumpulan level terverifikasi, dicerminkan bergantian (×4 variasi). */
+export function dailyKey(d = new Date()) {
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+}
+export function dailyLevel(d = new Date()): Level {
+  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  const pool = DAILY as unknown as Level[], base = pool[day % pool.length], m = Math.floor(day / pool.length) % 4;
+  const fx = (x: number) => (m & 1 ? 920 - x : x), fy = (y: number) => (m & 2 ? 460 - y : y);
+  const cond = base.cond ? JSON.parse(JSON.stringify(base.cond)) : {};
+  if (cond.zone) cond.zone = { ...cond.zone, x: fx(cond.zone.x), y: fy(cond.zone.y) };
+  return {
+    id: "daily-" + dailyKey(d), world: 0, ideal: base.ideal, tools: base.tools, cond,
+    name: { id: "Tantangan Harian", en: "Daily Challenge", ja: "デイリーチャレンジ" },
+    cue: { x: fx(base.cue.x), y: fy(base.cue.y) }, balls: base.balls.map((b) => ({ n: b.n, x: fx(b.x), y: fy(b.y) })),
+  };
+}
+
+/* ---- Kode level buatan sendiri (editor): 3 byte per bola (nomor, x/4, y/4) → base64url ---- */
+export function encodeLevel(cue: { x: number; y: number }, balls: { n: number; x: number; y: number }[]) {
+  const b = [1, Math.round(cue.x / 4), Math.round(cue.y / 4)];
+  for (const q of balls) b.push(q.n, Math.round(q.x / 4), Math.round(q.y / 4));
+  let s = ""; for (const v of b) s += String.fromCharCode(Math.max(0, Math.min(255, v)));
+  return "B3D" + btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+export function decodeLevel(code: string): Level | null {
+  try {
+    const raw = code.trim().replace(/^B3D/i, "").replace(/-/g, "+").replace(/_/g, "/");
+    const s = atob(raw + "===".slice((raw.length + 3) % 4)), b = Array.from(s, (c) => c.charCodeAt(0));
+    if (b[0] !== 1 || b.length < 6 || (b.length - 3) % 3) return null;
+    const cue = { x: b[1] * 4, y: b[2] * 4 }, balls: Level["balls"] = [];
+    for (let i = 3; i < b.length; i += 3) if (b[i] >= 1 && b[i] <= 15) balls.push({ n: b[i], x: b[i + 1] * 4, y: b[i + 2] * 4 });
+    if (!balls.length || balls.length > 15) return null;
+    return { id: "custom-" + code.slice(3, 15), world: 0, name: { id: "Level Kustom", en: "Custom Level", ja: "カスタムレベル" }, cue, balls, ideal: balls.length, cond: { max: 15 } };
+  } catch { return null; }
+}
+
+export const maxShots = (l: Level) => (l.cond && l.cond.max ? l.cond.max : l.ideal + 4);
 export const starsFor = (l: Level, shots: number) => (shots <= l.ideal + 1 ? 3 : shots <= l.ideal + 3 ? 2 : 1);
