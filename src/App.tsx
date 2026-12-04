@@ -178,6 +178,19 @@ export default function App() {
   const [myLv, setMyLv] = useState(() => store.myLevels());
   const editSrc = useRef<{ cue: { x: number; y: number }; balls: { n: number; x: number; y: number }[] } | null>(null);
   const [openWorld, setOpenWorld] = useState(1);
+  /* ---- Nickname wajib saat pertama membuka aplikasi ---- */
+  const nickOk = (v: string) => v.trim().length >= 2;
+  const [nickDraft, setNickDraft] = useState("");
+  const [nameDraft, setNameDraft] = useState(settings.name);
+  useEffect(() => { setNameDraft(settings.name); }, [settings.name]);
+  // ganti nickname: perbarui juga nama di papan skor harian hari ini (kalau sudah main)
+  useEffect(() => {
+    if (!nickOk(settings.name)) return;
+    const key = dailyKey(), rec = store.profile.daily[key];
+    if (!rec) return;
+    const tm = window.setTimeout(() => postDaily(key, { name: settings.name.trim().slice(0, 14), shots: rec.shots, ms: rec.ms, u: myDeviceId() }), 1500);
+    return () => clearTimeout(tm);
+  }, [settings.name]);
   /* ---- Musik latar ---- */
   const musicRef = useRef<Music | null>(null);
   const [nowPlaying, setNowPlaying] = useState("");
@@ -708,7 +721,12 @@ export default function App() {
       <div className="grid gap-2.5 min-[600px]:grid-cols-[1fr_1.4fr]">
         <div>
           <FieldLabel>{t("onName")}</FieldLabel>
-          <input className={`${inputCls} !py-1.5 !text-[14px]`} value={settings.name} maxLength={14} placeholder={t("onNamePh")} onChange={(e) => upd({ name: e.target.value })} />
+          <input
+            className={`${inputCls} !py-1.5 !text-[14px]`} value={nameDraft} maxLength={14} placeholder={t("onNamePh")}
+            onChange={(e) => { const v = e.target.value; setNameDraft(v); if (nickOk(v)) upd({ name: v.trim().slice(0, 14) }); }}
+            onBlur={() => setNameDraft(settings.name)}
+          />
+          <p className={`mt-1 text-[10.5px] ${nickOk(nameDraft) ? "text-mute" : "text-[#f3b3ad]"}`}>{nickOk(nameDraft) ? t("nickHint") : t("nickShort")}</p>
         </div>
         <div>
           <FieldLabel>{t("onMode")}</FieldLabel>
@@ -1315,6 +1333,7 @@ export default function App() {
   };
 
   backRef.current = () => {
+    if (!nickOk(settingsRef.current.name)) return false;
     if (video) { closeVideo(); return true; }
     if (board) { setBoard(null); return true; }
     if (rec) { stopRec(); return true; }
@@ -1770,6 +1789,36 @@ export default function App() {
               <ActionButton variant="gold" onClick={click(shareVideo)}>📤 {t("videoShare")}</ActionButton>
             </div>
           </div>
+        </div>
+      )}
+
+      {!nickOk(settings.name) && (
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-[radial-gradient(ellipse_at_center,rgba(6,9,8,.75),rgba(3,5,4,.95))] p-3" role="dialog" aria-modal="true" aria-label={t("nickTitle")}>
+          <form
+            className="glass rise relative flex w-full max-w-[400px] flex-col items-center gap-2.5 rounded-[22px] px-5 pb-4 pt-5 text-center"
+            onSubmit={(e) => { e.preventDefault(); if (nickOk(nickDraft)) { engineRef.current?.audio(); upd({ name: nickDraft.trim().slice(0, 14) }); } }}
+          >
+            <span className="gold-rule" />
+            <BallIcon n={8} size={40} />
+            <div className="font-display text-[22px] font-semibold text-gold-hi">{t("nickTitle")}</div>
+            <p className="text-[12px] leading-snug text-ivory/80">{t("nickDesc")}</p>
+            <input
+              autoFocus
+              className={`${inputCls} text-center !text-[17px] font-semibold`}
+              value={nickDraft} maxLength={14} placeholder={t("onNamePh")} aria-label={t("onName")}
+              onChange={(e) => setNickDraft(e.target.value)}
+            />
+            <div className="w-full">
+              <Segmented label={t("language")} value={settings.lang} options={LANGS.map((l) => ({ value: l.code, label: l.label }))} onChange={(lang) => upd({ lang })} />
+            </div>
+            <button
+              type="submit"
+              disabled={!nickOk(nickDraft)}
+              className="btn-gold mt-1 flex h-10 w-full cursor-pointer items-center justify-center rounded-full text-[14px] font-bold disabled:cursor-default disabled:opacity-40"
+            >
+              {nickOk(nickDraft) ? t("nickBtn") : t("nickShort")}
+            </button>
+          </form>
         </div>
       )}
 

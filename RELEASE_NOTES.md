@@ -1,6 +1,7 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- 🏷️ **Nickname** — saat pertama membuka aplikasi kamu diminta mengisi nickname. Nama ini dipakai di semua mode (lawan komputer, turnamen, karier, papan skor harian, dan online), dan bisa diganti kapan saja di tab Online. Papan skor tidak lagi penuh nama "Pemain 1".
 - 🧭 **Menu baru yang lebih ringkas** — navigasi pindah ke samping, semua mode muat dalam satu layar, dan tombol *Lanjutkan* selalu terlihat di atas.
 - ⚡ **Grafik Tinggi tetap lancar di semua HP** — resolusi dan efek menyesuaikan otomatis bila frame rate turun, lalu diingat untuk sesi berikutnya.
 - 🎬 **Replay kini menampilkan ayunan stik** — stik ditarik lalu menyodok bola sebelum bola bergerak, dan ikut terekam di video replay sampai bola terakhir masuk.

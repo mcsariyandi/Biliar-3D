@@ -11,6 +11,7 @@ import { createRenderer3D } from "./render3d";
 
 export type CamMode = "top" | "tilt" | "cue" | "free";
 export type Settings = {
+  name?: string;
   guide: boolean; sound: boolean; diff: number; lang: Lang;
   cloth: string; wood: string; cue: string; cam: CamMode; autoReplay: boolean; neonA?: string; neonB?: string; gfx?: "high" | "med" | "low";
   sfxVol?: number; crowdOn?: boolean; crowdVol?: number; musicOn?: boolean; musicVol?: number; musicSrc?: string; venue?: string;
@@ -60,6 +61,8 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
   const tr = (k: Key, p?: Record<string, string | number>) => translate(settings.lang, k, p);
   // Nama pemain diterjemahkan saat ditampilkan, jadi ikut berubah saat bahasa diganti.
   const pname = (p) => p.name || tr(p.nk);
+  /** nickname pemain di HP ini (diisi saat pertama membuka aplikasi) */
+  const myNick = () => (String(settings.name || "").trim().slice(0, 14) || undefined);
   const pmid = (p) => (p.name ? p.name : p.nk === "you" ? tr("youMid") : tr(p.nk));
 
   /* ====== Layout & renderer 3D ====== */
@@ -310,7 +313,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     players = net
       ? [0, 1].map((i) => ({ nk: i ? "p2" : "p1", cpu: false, remote: net.me !== i, group: null, score: 0, name: net.names[i] || undefined }))
       : [
-        { nk: solo || vsCpu ? "you" : "p1", cpu: false, group: null, score: 0 },
+        { nk: solo || vsCpu ? "you" : "p1", cpu: false, group: null, score: 0, name: myNick() },
         { nk: vsCpu ? "cpu" : "p2", cpu: vsCpu, group: null, score: 0, name: vsCpu && opts.oppName ? opts.oppName : undefined },
       ];
     timeLeft = 90; timeUp = false; modeScore = 0; visit = 0; shotsInGame = 0;
@@ -1767,6 +1770,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       const old = { cloth: settings.cloth, wood: settings.wood, na: settings.neonA, nb: settings.neonB, cue: settings.cue, gfx: settings.gfx, venue: settings.venue, crowd: settings.crowdOn };
       Object.assign(settings, s);
       applyVol();
+      if (!net && players[0] && !players[0].cpu) players[0].name = myNick();
       if (!s.sound) sfx.roll(0);
       if (old.cloth !== s.cloth || old.wood !== s.wood || old.na !== s.neonA || old.nb !== s.neonB || old.venue !== s.venue) { buildTable(); }
       else if (old.cue !== s.cue) buildTable();
