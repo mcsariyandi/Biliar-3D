@@ -570,8 +570,15 @@ export default function App() {
         link.send("specsync", { gid: oo.gid, mode: oo.mode, names: namesRef.current, first: firstRef.current, st: e.netSyncState(), v: NET_VERSION }, false);
       },
       onStatus: (st) => {
+        const was = onlineRef.current?.peer;
         setOnline((o) => o && { ...o, server: st.server, peer: st.peer });
+        if (onlineRef.current) onlineRef.current = { ...onlineRef.current, server: st.server, peer: st.peer };
         engineRef.current?.netPeer(st.peer);
+        // lawan kembali setelah putus: cocokkan status game (yang versinya lebih baru / host jadi acuan)
+        const e = engineRef.current, oo = onlineRef.current;
+        if (st.peer && was === false && e?.netActive() && oo?.gid) {
+          link.send("hello", { gid: oo.gid, ver: e.netSyncState().ver || 0, active: true, name: myName(oo.role as Role), v: NET_VERSION });
+        }
       },
     });
     linkRef.current = link;

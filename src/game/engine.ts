@@ -91,9 +91,10 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
     const hudH = Math.max(46, Math.min(66, ch * 0.15));
     const slW = Math.max(44, Math.min(64, ch * 0.12));
-    const x0 = ins.l + slW + 18;
+    const noCtl = !!(net && net.me < 0); // penonton: tanpa bar tenaga & spin → meja lebih lebar
+    const x0 = noCtl ? ins.l + 14 : ins.l + slW + 18;
     const rr2 = Math.max(22, Math.min(32, slW * 0.5)), spPad = 9, spMargin = 30;
-    const rw = (rr2 + spPad) * 2 + spMargin + 6;
+    const rw = noCtl ? 52 : (rr2 + spPad) * 2 + spMargin + 6;
     const availW = cw - ins.r - x0 - 6 - rw, availH = ch - ins.b - ins.t - hudH - 6;
     const s = Math.max(0.1, Math.min(availW / TW, availH / TH));
     const ox = x0 + (availW - TW * s) / 2, oy = ins.t + hudH + (availH - TH * s) / 2;
@@ -177,7 +178,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
   let thinkT = 0, cpuT = 0, cpuPlan = null, movingT = 0, stopT = 0, overTimer = 0, pendingOver = null, pendingOpen = null;
   let sn = { on: "red", brk: 0, high: [0, 0], sudden: false };
   /* online: link jaringan & status giliran jarak jauh */
-  let elev = 0, netVer = 0, turnT = 0, hitVibT = 0;
+  let elev = 0, netVer = 0, turnT = 0, hitVibT = 0, tmoGrace = 0;
   let caromSwap = false, caromTarget = 10, career = null, editDel = false, editLayout = null;
   const TURN = 45, ELMAX = 0.87; // batas waktu giliran online (detik), elevasi stik maks (≈50°)
   let net = null, netAimT = null, netSendT = 0, netLastSent = "", netShotK = 0, netQ = [], netResT = 0, remoteShot = false, peerOk = true;
@@ -300,6 +301,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     career = opts.career || null; caromSwap = false; caromTarget = opts.race || 10; editDel = false;
     if (rules === "editor") editLayout = opts.layout || editLayout;
     const wasNeon = neon; neon = m === "neon";
+    const wasSpec = !!(net && net.me < 0);
     net = opts.net || null; netQ = []; remoteShot = false; netAimT = null; netLastSent = ""; peerOk = true;
     vsCpu = !solo && !net && (m === "tournament" || opts.vs !== "two");
     cpuDiff = opts.oppSkill != null ? opts.oppSkill : settings.diff;
@@ -322,6 +324,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     cur = net ? net.first || 0 : 0; ballInHand = rules === "snooker"; breakShot = rules === "8ball" || rules === "9ball";
     if (rules === "editor") camMode = "top";
     gameActive = true; overOpen = false; menuOpen = false;
+    if (wasSpec !== !!(net && net.me < 0)) layout(); // masuk/keluar mode penonton: atur ulang lebar meja
     buildAll();
     trails = []; rings = []; flashes = []; replays = []; rec = null;
     sfx.neon = neon;
@@ -457,7 +460,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
   function doShot(pw) {
     const c = balls[0], me = players[cur];
     const local = !net || localTurn();
-    if (net && local) net.link.send("shot", { k: ++netShotK, a: aim, pw, sx: spinX, sy: spinY, el: elev, cx: c.x, cy: c.y });
+    if (net && local) net.link.send("shot", { k: ++netShotK, a: aim, pw, sx: spinX, sy: spinY, el: elev, cx: c.x, cy: c.y, ver: netVer });
     remoteShot = !!net && !local;
     const v = shotSpeed(pw), se = Math.sin(elev);
     const vh = v * (1 - 0.35 * se); // stik terangkat: sebagian tenaga menekan bola ke kain
@@ -555,7 +558,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       netSendT += dt;
       if (netSendT > 0.09) {
         netSendT = 0;
-        const c = balls[0], d = { a: r5(aim), p: r2(power), sx: r2(spinX), sy: r2(spinY), el: r2(elev), b: ballInHand ? 1 : 0, cx: r2(c.x), cy: r2(c.y), t: Math.round(turnT) };
+        const c = balls[0], d = { a: r5(aim), sx: r2(spinX), sy: r2(spinY), el: r2(elev), b: ballInHand ? 1 : 0, cx: r2(c.x), cy: r2(c.y), t: Math.round(turnT) };
         const key = JSON.stringify(d);
         if (key !== netLastSent) { netLastSent = key; net.link.send("aim", d, false); }
       }
@@ -563,6 +566,9 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     // proses antrean pesan berurutan
     while (netQ.length) {
       const m = netQ[0];
+      // pesan usang (dibuat sebelum keputusan terakhir, mis. tembakan saat lawan offline setelah waktunya diambil alih): buang
+      const mv = m.d && m.d.ver;
+      if (mv != null && (m.t === "shot" ? mv < netVer : mv <= netVer)) { netQ.shift(); continue; }
       if (m.t === "shot") {
         if (state !== "netAim") break;
         netQ.shift();
@@ -589,7 +595,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     if (!net) return;
     if (t === "aim") {
       if (state === "netAim" && d) {
-        netAimT = d.a; power = d.p; spinX = d.sx; spinY = d.sy; elev = d.el || 0;
+        netAimT = d.a; power = 0; spinX = d.sx; spinY = d.sy; elev = d.el || 0; // tenaga lawan dirahasiakan
         if (d.t != null && Math.abs(d.t - turnT) > 1.5) turnT = d.t; // samakan jam giliran
         if (d.b && ballInHand) { const c = balls[0]; c.x = d.cx; c.y = d.cy; c.d = true; }
       }
@@ -1118,7 +1124,12 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     if (net && gameActive && !overOpen && !rp && (state === "aim" || state === "netAim")) {
       turnT = Math.max(0, turnT - dt);
       if (turnT <= 0 && state === "aim" && localTurn()) netTimeout();
-    }
+      else if (turnT <= 0 && state === "netAim" && net.me >= 0 && !remoteShot && !netQ.length) {
+        // waktu lawan habis tapi HP-nya tidak memutuskan (koneksi putus / aplikasi di latar): ambil alih keputusannya
+        tmoGrace += dt;
+        if (tmoGrace > (peerOk ? 6 : 2.5)) { tmoGrace = 0; netTimeout(); }
+      } else tmoGrace = 0;
+    } else tmoGrace = 0;
     if (menuOpen) return;
     if (rp) {
       if (!rp.paused) {
@@ -1460,6 +1471,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       if (sw > 0 && sh > 0) ctx.drawImage(hudCv, sx, sy, sw, sh, sx / dpr, sy / dpr, sw / dpr, sh / dpr);
     };
     blit(0, 0, L.cw, L.ins.t + L.hudH);
+    if (net && net.me < 0) return; // penonton: tanpa bar tenaga & tombol spin
     const s = L.sl; blit(s.x - 8, s.y - 10, s.w + 16, s.h + 30);
     const sp = L.sp; blit(sp.cx - sp.r - sp.pad - 4, sp.cy - sp.r - 30, (sp.r + sp.pad) * 2 + 8, sp.r * 2 + sp.pad + 76);
   }
@@ -1812,7 +1824,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     netActive: () => !!net && gameActive,
     appPause() { try { if (sfx.ctx && sfx.ctx.state === "running") sfx.ctx.suspend(); } catch (e) { /* abaikan */ } store.addPlay(flushPlay()); store.save(); },
     appResume() { try { if (sfx.ctx && sfx.ctx.state === "suspended" && settings.sound) sfx.ctx.resume(); } catch (e) { /* abaikan */ } },
-    netDetach() { net = null; },
+    netDetach() { const sp = !!(net && net.me < 0); net = null; if (sp) layout(); },
     /* replay */
     replay: () => startReplay(null),
     replayAt: (i: number) => startReplay(i),
@@ -1832,7 +1844,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       maxZ: () => Math.max(0, ...Array.from(balls, (b) => (b ? b.z || 0 : 0))),
       shoot(a: number, pw: number) { if (state !== "aim" || !localTurn()) return false; aim = a; power = pw; shoot(pw); return true; },
       snap: () => ({
-        state, rules, cur, over: overOpen, net: net ? net.me : null, netQ: netQ.map((m) => m.t), link: net ? { rx: net.link.rx, seq: net.link.seq, out: net.link.out ? net.link.out.size : 0, peer: net.link.peerId } : null, remoteShot, players: players.map((p) => p.name || p.nk), active: gameActive, on: sn.on, brk: sn.brk, sudden: sn.sudden, timeLeft, modeScore, ballInHand,
+        state, rules, cur, power: r2(power), over: overOpen, net: net ? net.me : null, netQ: netQ.map((m) => m.t), link: net ? { rx: net.link.rx, seq: net.link.seq, out: net.link.out ? net.link.out.size : 0, peer: net.link.peerId } : null, remoteShot, players: players.map((p) => p.name || p.nk), active: gameActive, on: sn.on, brk: sn.brk, sudden: sn.sudden, timeLeft, modeScore, ballInHand,
         scores: players.map((p) => p.score), groups: players.map((p) => p.group), notice: notice && notice.text, trick: trick && { ...trick },
         balls: balls.map((b) => b && { n: b.n, in: b.in, x: Math.round(b.x), y: Math.round(b.y) }), replays: replays.length, rp: rp ? { t: +rp.t.toFixed(2), clip: rp.clip || 0, len: +rp.rec.t.toFixed(2), pots: rp.rec.ev.filter((e) => e.k === "p").map((e) => +e.t.toFixed(2)) } : false,
         cam: { ...cam }, camMode,

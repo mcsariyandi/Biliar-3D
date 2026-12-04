@@ -1,6 +1,9 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- ⏱️ **Batas waktu online saat lawan terputus** — jika waktu giliran lawan habis tetapi HP-nya offline, permainan tetap berlanjut (kamu mendapat bola di tangan). Saat lawan tersambung lagi, kedua HP otomatis disamakan.
+- 🤫 **Tenaga pukulan lawan dirahasiakan** — tarikan stik dan bar tenaga lawan tidak lagi terlihat saat ia membidik.
+- 👀 **Mode penonton lebih bersih** — tanpa bar tenaga dan tombol spin, meja tampil lebih lebar.
 - 🎬 **Rekaman video replay diperbaiki** — tidak ada lagi gambar rusak/kotak-kotak; video direkam pada ukuran tetap (hingga 1280×720, 30 fps) sehingga lebih mulus dan ringan.
 - 🚪 **Tombol Keluar** di menu samping (di bawah Cara Main), lengkap dengan konfirmasi. Tombol back di menu utama juga menampilkan konfirmasi keluar dalam bahasa yang dipilih.
 - 🌍 **14 bahasa** — English, Indonesia, Español, Português (BR), Français, Deutsch, Italiano, Русский, Türkçe, Tiếng Việt, ไทย, 简体中文, 日本語, 한국어. Bahasa otomatis mengikuti bahasa HP, dan bisa diganti lewat menu pilihan bahasa yang baru.
