@@ -160,3 +160,8 @@ canvas.game.gl {
     gap: 16px !important;
   }
 }
+
+/* huruf Thai/CJK: jarak antarhuruf lebar membuat tanda vokal Thai bergeser */
+html:is([lang="th"], [lang="zh"], [lang="ja"], [lang="ko"]) .label-caps {
+  letter-spacing: 0.04em;
+}

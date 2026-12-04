@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { Sfx } from "./audio";
-import { translate, type Lang, type Key } from "../i18n";
+import { translate, lvName, type Lang, type Key } from "../i18n";
 import { stepPhysics, spinBalls, allStopped, maxSpeed, poolPockets, snookerPockets, makeBall, shotSpeed } from "./physics";
 import * as SN from "./snooker";
 import { LEVELS, maxShots, starsFor, dailyLevel, dailyKey } from "./levels";
@@ -327,7 +327,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     sfx.neon = neon;
     camMode = rules === "editor" ? "top" : settings.cam === "free" ? "top" : settings.cam || "top"; applyCamMode(true);
     startTurn();
-    const nm = trick ? trick.lv.name[settings.lang] : "";
+    const nm = trick ? lvName(trick.lv, settings.lang) : "";
     const labels = { "8ball": "msg8", "9ball": "msg9", snooker: "msgSn", neon: "msgNeon", tournament: "msgTour", trick: "msgTrick", time: "msgTime", practice: "msgPrac", carom: "msgCarom", editor: "edMsg" };
     if (trick && trick.kind !== "level") say(nm + (condText() ? "\n" + condText() : ""), "info", 4.5);
     else if (trick && condText()) say(tr("msgTrick", { n: trick.level + 1, lv: nm }).split("\n")[0] + "\n" + condText(), "info", 4.5);
@@ -1195,7 +1195,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       lines = [];
       text.split("\n").forEach((para, pi) => {
         let cur2 = "";
-        const sep = settings.lang === "ja" ? "" : " ";
+        const sep = settings.lang === "ja" || settings.lang === "zh" ? "" : " ";
         for (const word of sep ? para.split(" ") : Array.from(para)) {
           const test = cur2 ? cur2 + sep + word : word;
           if (ctx.measureText(test).width <= w || !cur2) cur2 = test; else { lines.push({ s: cur2, p: pi }); cur2 = word; }
@@ -1311,7 +1311,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       else o.sub = tr("snHigh", { n: sn.high[i] });
     } else if (rules === "trick") {
       const lv = trick.lv;
-      if (i === 0) { o.title = trick.kind === "level" ? tr("trLevel", { n: trick.level + 1, lv: lv.name[settings.lang] }) : lv.name[settings.lang]; o.sub = tr("trShots", { a: trick.shots, b: trick.max }); }
+      if (i === 0) { o.title = trick.kind === "level" ? tr("trLevel", { n: trick.level + 1, lv: lvName(lv, settings.lang) }) : lvName(lv, settings.lang); o.sub = tr("trShots", { a: trick.shots, b: trick.max }); }
       else { o.title = tr("trLeft", { n: trickTargets().length }); o.sub = condText() || (trick.kind === "custom" ? "" : "★★★ ≤ " + (lv.ideal + 1) + "  ★★ ≤ " + (lv.ideal + 3)); }
     } else if (rules === "editor") {
       if (i === 0) { o.title = tr("edTitle"); o.sub = tr(editDel ? "edDelHint" : "edHint"); }

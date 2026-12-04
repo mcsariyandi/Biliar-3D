@@ -51,7 +51,7 @@ atau duel online melawan teman maupun pemain acak.
 - Bisa dimainkan **langsung di browser** atau dipasang sebagai **aplikasi Android**; saat membuka versi web, kamu bisa memilih salah satunya.
 - **Pemberitahuan update**: begitu versi baru rilis, aplikasi menawarkan update dan langsung mengunduh APK terbaru.
 - **Nickname** yang diisi saat pertama membuka aplikasi dan dipakai di semua mode, dari lawan komputer sampai papan skor online. Setiap nickname unik, tidak ada dua pemain dengan nama yang sama.
-- Tersedia dalam bahasa **Indonesia**, **English**, dan **日本語**.
+- Tersedia dalam **14 bahasa**: English, Indonesia, Español, Português, Français, Deutsch, Italiano, Русский, Türkçe, Tiếng Việt, ไทย, 简体中文, 日本語, dan 한국어 — otomatis mengikuti bahasa HP.
 - Efek suara yang mengikuti posisi kamera dan getaran yang terasa saat memukul.
 - **Musik latar** (Lounge, Chill, Neon) atau **musikmu sendiri** dari penyimpanan HP.
 - Efek suara, suara penonton, dan musik masing-masing bisa diatur volumenya atau dimatikan.

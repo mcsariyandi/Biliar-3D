@@ -1,9 +1,34 @@
-export type Lang = "id" | "en" | "ja";
+import es from "./locales/es.json";
+import pt from "./locales/pt.json";
+import fr from "./locales/fr.json";
+import de from "./locales/de.json";
+import it from "./locales/it.json";
+import ru from "./locales/ru.json";
+import zh from "./locales/zh.json";
+import ko from "./locales/ko.json";
+import th from "./locales/th.json";
+import vi from "./locales/vi.json";
+import tr from "./locales/tr.json";
+import LV from "./locales/levels.json";
 
-export const LANGS: { code: Lang; label: string }[] = [
-  { code: "id", label: "Indonesia" },
-  { code: "en", label: "English" },
-  { code: "ja", label: "日本語" },
+export type Lang = "id" | "en" | "ja" | "es" | "pt" | "fr" | "de" | "it" | "ru" | "zh" | "ko" | "th" | "vi" | "tr";
+
+/** Daftar bahasa: nama asli (dipakai di pemilih bahasa) dan nama Inggris (keterangan kecil). */
+export const LANGS: { code: Lang; label: string; en: string }[] = [
+  { code: "en", label: "English", en: "English" },
+  { code: "id", label: "Bahasa Indonesia", en: "Indonesian" },
+  { code: "es", label: "Español", en: "Spanish" },
+  { code: "pt", label: "Português (BR)", en: "Portuguese" },
+  { code: "fr", label: "Français", en: "French" },
+  { code: "de", label: "Deutsch", en: "German" },
+  { code: "it", label: "Italiano", en: "Italian" },
+  { code: "ru", label: "Русский", en: "Russian" },
+  { code: "tr", label: "Türkçe", en: "Turkish" },
+  { code: "vi", label: "Tiếng Việt", en: "Vietnamese" },
+  { code: "th", label: "ไทย", en: "Thai" },
+  { code: "zh", label: "简体中文", en: "Chinese" },
+  { code: "ja", label: "日本語", en: "Japanese" },
+  { code: "ko", label: "한국어", en: "Korean" },
 ];
 
 /** Teks Indonesia = acuan. `**tebal**` dirender tebal di menu. `{nama}` diganti parameter. */
@@ -233,7 +258,7 @@ const id = {
   autoReplay: "Replay akhir game",
   help9: "**9-Ball:** selalu kenai bola bernomor terkecil dulu. Masukkan bola 9 secara sah untuk menang. Foul = lawan dapat bola di tangan.",
   helpSn: "**Snooker:** 15 merah (1 poin) dan 6 warna: kuning 2, hijau 3, cokelat 4, biru 5, pink 6, hitam 7. Masukkan merah lalu satu warna, bergantian; warna dikembalikan selama masih ada merah. Setelah merah habis, warna dimasukkan berurutan dari kuning ke hitam. Foul = minimal 4 poin untuk lawan (lebih besar bila bola yang terlibat bernilai 5–7). Bola putih ditaruh di dalam D. Seri setelah hitam terakhir: hitam ditaruh kembali, yang memasukkannya menang.",
-  helpTrick: "**Trick Shot:** 10 level. Masukkan semua bola dalam jatah tembakan; makin sedikit tembakan, makin banyak bintang (★★★ terbaik).",
+  helpTrick: "**Trick Shot:** 40 level di 4 dunia (dunia berikutnya terbuka dengan bintang). Masukkan semua bola dalam jatah tembakan; makin sedikit tembakan, makin banyak bintang (★★★ terbaik).",
   helpTour: "**Turnamen:** 8 peserta, kalah sekali tersingkir. Lawan makin kuat di tiap ronde. Progres tersimpan.",
   helpTime: "**Time Attack:** 90 detik. 100 poin per bola, bonus untuk beberapa bola sekaligus dan rentetan. Bola putih masuk = -50.",
   helpNeon: "**Neon Pool:** aturan 8-Ball dengan meja menyala, jejak bola, gelombang kejut, dan suara synth.",
@@ -678,7 +703,7 @@ const en: Dict = {
   autoReplay: "End-of-game replay",
   help9: "**9-Ball:** always hit the lowest-numbered ball first. Pot the 9 legally to win. A foul gives your opponent ball in hand.",
   helpSn: "**Snooker:** 15 reds (1 point) and 6 colours: yellow 2, green 3, brown 4, blue 5, pink 6, black 7. Pot a red then a colour, alternately; colours are respotted while reds remain. Once reds are gone, colours go in order from yellow to black. A foul gives the opponent at least 4 points (more if a 5–7 ball is involved). The cue ball is placed inside the D. If tied after the last black, black is respotted and whoever pots it wins.",
-  helpTrick: "**Trick Shot:** 10 levels. Pot every ball within the shot limit; fewer shots earn more stars (★★★ best).",
+  helpTrick: "**Trick Shot:** 40 levels across 4 worlds (new worlds unlock with stars). Pot every ball within the shot limit; fewer shots earn more stars (★★★ best).",
   helpTour: "**Tournament:** 8 players, one loss and you're out. Opponents get tougher each round. Progress is saved.",
   helpTime: "**Time Attack:** 90 seconds. 100 points per ball, bonuses for multi-pots and streaks. Scratch = -50.",
   helpNeon: "**Neon Pool:** 8-Ball rules on a glowing table with ball trails, shockwaves and synth sounds.",
@@ -1120,7 +1145,7 @@ const ja: Dict = {
   autoReplay: "ゲーム終了時のリプレイ",
   help9: "**9ボール：**常に最小番号の球から当てます。9番を正しく落とせば勝ち。ファウルは相手のボールインハンド。",
   helpSn: "**スヌーカー：**赤15個（1点）とカラー6個（イエロー2・グリーン3・ブラウン4・ブルー5・ピンク6・ブラック7）。赤→カラーを交互に落とし、赤がある間カラーは戻されます。赤がなくなったらイエローからブラックの順に。ファウルは相手に最低4点（5〜7点の球が絡むとそれ以上）。手球はDの中に置きます。最後のブラックで同点なら、ブラックを戻して落とした方の勝ち。",
-  helpTrick: "**トリックショット：**10ステージ。ショット数内に全部の球を落とそう。少ないほど星が増えます（★★★が最高）。",
+  helpTrick: "**トリックショット：**4つのワールドに40ステージ（星を集めると次のワールドが解放）。ショット数内に全部の球を落とそう。少ないほど星が増えます（★★★が最高）。",
   helpTour: "**トーナメント：**8人参加、1回負けたら敗退。ラウンドごとに相手が強くなります。進行状況は保存されます。",
   helpTime: "**タイムアタック：**90秒。1球100点、同時落としと連続でボーナス。手球が落ちると-50。",
   helpNeon: "**ネオンプール：**光るテーブル、球の軌跡、衝撃波、シンセ音で遊ぶ8ボール。",
@@ -1336,25 +1361,60 @@ const ja: Dict = {
   helpReplay: "**リプレイ：**リプレイボタンで直前のショットを再生（¼×・½×・1×）。決着のショットは自動で再生されます。",
 };
 
-const DICT: Record<Lang, Dict> = { id: id as unknown as Dict, en, ja };
+const DICT: Record<Lang, Dict> = {
+  id: id as unknown as Dict, en, ja,
+  es: es as Dict, pt: pt as Dict, fr: fr as Dict, de: de as Dict, it: it as Dict, ru: ru as Dict,
+  zh: zh as Dict, ko: ko as Dict, th: th as Dict, vi: vi as Dict, tr: tr as Dict,
+};
 
 export function translate(lang: Lang, key: Key, params?: Record<string, string | number>): string {
-  const s = DICT[lang]?.[key] ?? DICT.id[key] ?? key;
+  const s = DICT[lang]?.[key] ?? DICT.en[key] ?? DICT.id[key] ?? key;
   return params ? s.replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? "")) : s;
 }
 
 export function isLang(v: unknown): v is Lang {
-  return v === "id" || v === "en" || v === "ja";
+  return typeof v === "string" && LANGS.some((l) => l.code === v);
 }
 
-/** Bahasa awal: ikuti bahasa perangkat; selain id/ja memakai Inggris. */
+/** Bahasa awal: ikuti bahasa perangkat; bahasa yang belum tersedia memakai Inggris. */
 export function detectLang(): Lang {
   try {
-    const l = (navigator.language || "").toLowerCase();
-    if (l.startsWith("id") || l.startsWith("in")) return "id";
-    if (l.startsWith("ja")) return "ja";
+    const list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]).map((l) => (l || "").toLowerCase());
+    for (const l of list) {
+      if (l.startsWith("in") || l.startsWith("id")) return "id";
+      const base = l.split("-")[0];
+      if (isLang(base)) return base;
+    }
   } catch {
     /* ignore */
   }
   return "en";
+}
+
+/** Teks bertingkat (nama level, kota karier) per bahasa; bila belum ada terjemahannya pakai Inggris. */
+export function loc(o: Partial<Record<Lang, string>> | undefined, lang: Lang): string {
+  if (!o) return "";
+  return o[lang] ?? o.en ?? o.id ?? "";
+}
+
+/* Nama & petunjuk level trick shot serta kota karier untuk bahasa tambahan (id/en/ja ada di datanya sendiri). */
+type LvTx = { n: Record<string, string>; h: Record<string, string>; c: string[]; daily: string; custom: string };
+const LVT = LV as unknown as Partial<Record<Lang, LvTx>>;
+type Named = { id: string; name?: Partial<Record<Lang, string>>; hint?: Partial<Record<Lang, string>> };
+export function lvName(lv: Named, lang: Lang): string {
+  const t = LVT[lang];
+  if (t) {
+    if (lv.id.startsWith("daily")) return t.daily;
+    if (lv.id.startsWith("custom")) return t.custom;
+    if (t.n[lv.id]) return t.n[lv.id];
+  }
+  return loc(lv.name, lang);
+}
+export function lvHint(lv: Named, lang: Lang): string {
+  const t = LVT[lang];
+  return (t && t.h[lv.id]) || loc(lv.hint, lang);
+}
+export function cityName(stage: number, city: Partial<Record<Lang, string>>, lang: Lang): string {
+  const t = LVT[lang];
+  return (t && t.c[stage]) || loc(city, lang);
 }

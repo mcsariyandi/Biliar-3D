@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { createEngine, type CamMode, type OverInfo, type Settings, type UiState } from "./game/engine";
-import { LANGS, detectLang, isLang, translate, type Key } from "./i18n";
+import { LANGS, detectLang, isLang, translate, lvName, lvHint, cityName, type Key } from "./i18n";
 import { LEVELS, WORLDS, levelsOf, dailyLevel, dailyKey, encodeLevel, decodeLevel } from "./game/levels";
 import { STAGES } from "./game/career";
 import { Music, listTracks, addTracks, removeTrack, type Track, type MusicSrc } from "./game/music";
@@ -30,6 +30,7 @@ import {
   Stat,
   Swatch,
   NavIcon,
+  LangPicker,
   Tile,
   Toggle,
 } from "./ui";
@@ -1028,12 +1029,12 @@ export default function App() {
                         className="tile flex min-w-0 cursor-pointer touch-manipulation flex-col gap-1 rounded-2xl px-3 py-2 text-left transition duration-200 hover:-translate-y-px active:scale-[.985]"
                       >
                         <span className="flex items-center justify-between gap-2">
-                          <span className="truncate font-display text-[14.5px] font-semibold"><span className="text-gold">{String(i + 1).padStart(2, "0")}</span> · {lv.name[settings.lang]}</span>
+                          <span className="truncate font-display text-[14.5px] font-semibold"><span className="text-gold">{String(i + 1).padStart(2, "0")}</span> · {lvName(lv, settings.lang)}</span>
                           <span className="shrink-0 text-[12px] tracking-widest text-gold" aria-label={`${sc}/3`}>
                             {"★".repeat(sc)}<span className="text-white/20">{"★".repeat(3 - sc)}</span>
                           </span>
                         </span>
-                        {lv.hint && <span className="line-clamp-2 text-[11px] leading-snug text-mute">{lv.hint[settings.lang]}</span>}
+                        {lv.hint && <span className="line-clamp-2 text-[11px] leading-snug text-mute">{lvHint(lv, settings.lang)}</span>}
                         {condChips(lv.cond)}
                       </button>
                     );
@@ -1091,7 +1092,7 @@ export default function App() {
             >
               <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full font-display text-[15px] font-bold ${done ? "bg-gold text-black" : "bg-black/40 text-gold"}`}>{locked ? "🔒" : done ? "✓" : i + 1}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-display text-[15px] font-semibold">{sg.name} <span className="text-[11px] font-normal text-mute">· {sg.city[settings.lang]}</span></span>
+                <span className="block truncate font-display text-[15px] font-semibold">{sg.name} <span className="text-[11px] font-normal text-mute">· {cityName(i, sg.city, settings.lang)}</span></span>
                 <span className="block truncate text-[11px] text-ivory/75">
                   {td("m_" + sg.mode)}{sg.race ? ` · ${t("caromTo", { n: sg.race })}` : ""} · {td("style_" + sg.style)} · {td("skill" + sg.skill)} · {td("venue_" + sg.venue)}
                 </span>
@@ -1322,7 +1323,7 @@ export default function App() {
       <div className="grid gap-3 min-[640px]:grid-cols-2">
       <div>
         <FieldLabel icon={<GlobeIcon className="text-[14px]" />}>{t("language")}</FieldLabel>
-        <Segmented label={t("language")} value={settings.lang} options={LANGS.map((l) => ({ value: l.code, label: l.label }))} onChange={(lang) => click(() => upd({ lang }))()} />
+        <LangPicker title={t("language")} value={settings.lang} options={LANGS} onChange={(lang) => click(() => isLang(lang) && upd({ lang }))()} />
       </div>
       <div>
         <FieldLabel>{t("gfx")}</FieldLabel>
@@ -1671,7 +1672,7 @@ export default function App() {
                     className={`flex w-[58px] shrink-0 cursor-pointer touch-manipulation flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[9.5px] font-semibold leading-tight transition duration-200 ${on ? "bg-gold/[.14] text-gold-hi" : "text-ivory/55 hover:text-ivory"}`}
                   >
                     <NavIcon id={o.value} className="text-[19px]" />
-                    <span className="w-full truncate text-center">{o.label}</span>
+                    <span className="line-clamp-2 w-full hyphens-auto break-words text-center [overflow-wrap:anywhere]">{o.label}</span>
                   </button>
                 );
               })}
@@ -1988,7 +1989,7 @@ export default function App() {
               {nickBusy ? t("nickChecking") : nickErr === "taken" ? t("nickTaken") : t("nickUnique")}
             </p>
             <div className="w-full">
-              <Segmented label={t("language")} value={settings.lang} options={LANGS.map((l) => ({ value: l.code, label: l.label }))} onChange={(lang) => upd({ lang })} />
+              <LangPicker compact title={t("language")} value={settings.lang} options={LANGS} onChange={(lang) => isLang(lang) && upd({ lang })} />
             </div>
             <button
               type="submit"

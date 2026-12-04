@@ -1,6 +1,7 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- 🌍 **14 bahasa** — English, Indonesia, Español, Português (BR), Français, Deutsch, Italiano, Русский, Türkçe, Tiếng Việt, ไทย, 简体中文, 日本語, 한국어. Bahasa otomatis mengikuti bahasa HP, dan bisa diganti lewat menu pilihan bahasa yang baru.
 - 🌐 **Versi web** — game juga bisa dimainkan lewat browser. Saat dibuka lewat link web, kamu bisa memilih memasang APK Android atau langsung main di browser.
 - ⬆️ **Pemberitahuan update otomatis** — saat versi baru rilis, muncul pop-up *Update sekarang* atau *Nanti*. Pilih Nanti, pop-up muncul lagi saat aplikasi dibuka berikutnya. Update langsung mengunduh APK terbaru dari GitHub.
 - 🏷️ **Nickname** — saat pertama membuka aplikasi kamu diminta mengisi nickname. Nama ini dipakai di semua mode (lawan komputer, turnamen, karier, papan skor harian, dan online), dan bisa diganti kapan saja di tab Online. **Nickname bersifat unik**: nama yang sudah dipakai pemain lain tidak bisa dipilih (huruf besar/kecil dan spasi dianggap sama).

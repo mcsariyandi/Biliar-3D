@@ -4,7 +4,7 @@ import type { Lang } from "../i18n";
 import EXTRA from "./levels-extra.json";
 import DAILY from "./levels-daily.json";
 
-type L3 = Record<Lang, string>;
+type L3 = { id: string; en: string; ja: string } & Partial<Record<Lang, string>>;
 /** Syarat khusus level: bola terlarang, zona akhir bola putih, wajib pantulan, wajib berurutan, batas tembakan. */
 export type Cond = { avoid?: number[]; zone?: { x: number; y: number; r: number }; bank?: boolean; order?: boolean; max?: number };
 export type Tools = { spin?: boolean; masse?: boolean; jump?: boolean };

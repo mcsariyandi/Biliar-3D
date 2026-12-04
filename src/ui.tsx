@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "./utils/cn";
 
 /* ---------- Ikon (SVG, mengikuti warna teks) ---------- */
@@ -309,5 +309,64 @@ export function RoundBtn({
     >
       {children}
     </button>
+  );
+}
+
+/* ---------- Pemilih bahasa: tombol ringkas yang membuka daftar bahasa dalam panel ---------- */
+export function LangPicker({
+  value, options, onChange, title, compact,
+}: { value: string; options: { code: string; label: string; en: string }[]; onChange: (v: string) => void; title: string; compact?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const cur = options.find((o) => o.code === value) || options[0];
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={title}
+        onClick={() => setOpen(true)}
+        className={cn(
+          "flex w-full cursor-pointer touch-manipulation items-center gap-2 rounded-full border border-white/[.1] bg-black/35 pl-3 pr-2.5 text-left transition hover:border-gold/50 focus-visible:outline-2 focus-visible:outline-gold",
+          compact ? "h-9 text-[12.5px]" : "h-10 text-[13px]"
+        )}
+      >
+        <GlobeIcon className="text-[15px] text-gold" />
+        <span className="min-w-0 flex-1 truncate font-semibold text-ivory">{cur.label}</span>
+        {cur.label !== cur.en && <span className="shrink-0 text-[11px] text-mute">{cur.en}</span>}
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" className="shrink-0 text-ivory/60" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-[95] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={title} onClick={() => setOpen(false)}>
+          <div className="glass rise relative flex max-h-[92dvh] w-full max-w-[560px] flex-col rounded-[22px] p-3" onClick={(e) => e.stopPropagation()}>
+            <span className="gold-rule" />
+            <div className="mb-2 flex items-center justify-between px-1">
+              <div className="flex items-center gap-2 font-display text-[17px] font-semibold text-gold-hi"><GlobeIcon className="text-[17px]" /> {title}</div>
+              <button type="button" aria-label="×" onClick={() => setOpen(false)} className="cursor-pointer p-1 text-ivory/70 hover:text-ivory"><CloseIcon className="text-[18px]" /></button>
+            </div>
+            <div role="radiogroup" aria-label={title} className="scroll-fade grid min-h-0 grid-cols-2 gap-1.5 overflow-y-auto min-[520px]:grid-cols-3">
+              {options.map((o) => {
+                const on = o.code === value;
+                return (
+                  <button
+                    key={o.code}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => { onChange(o.code); setOpen(false); }}
+                    className={cn(
+                      "flex min-w-0 cursor-pointer touch-manipulation flex-col items-start rounded-xl border px-3 py-1.5 text-left transition",
+                      on ? "border-gold/80 bg-gold/[.14]" : "border-white/[.08] bg-white/[.03] hover:border-white/25"
+                    )}
+                  >
+                    <span className={cn("w-full truncate text-[13.5px] font-semibold", on ? "text-gold-hi" : "text-ivory")}>{on ? "✓ " : ""}{o.label}</span>
+                    <span className="w-full truncate text-[10.5px] text-mute">{o.en}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
