@@ -4,6 +4,7 @@
 - 🧭 **Menu baru yang lebih ringkas** — navigasi pindah ke samping, semua mode muat dalam satu layar, dan tombol *Lanjutkan* selalu terlihat di atas.
 - ⚡ **Grafik Tinggi tetap lancar di semua HP** — resolusi dan efek menyesuaikan otomatis bila frame rate turun, lalu diingat untuk sesi berikutnya.
 - 🎬 **Video replay** kini direkam dari sodokan stik sampai bola terakhir masuk.
+- 🔄 Panel tenaga & spin tidak lagi terpotong saat HP diputar dari landscape kiri ke kanan (atau sebaliknya).
 - 🧍 Model penonton di sekitar meja dihapus agar meja lebih lega; sorakan penonton tetap ada dan bisa dimatikan.
 
 ### Fitur v13
