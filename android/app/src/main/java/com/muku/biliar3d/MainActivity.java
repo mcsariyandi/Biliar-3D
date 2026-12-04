@@ -180,6 +180,27 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isApp() { return true; }
 
+        /** versi APK terpasang (versionName), untuk cek update */
+        @JavascriptInterface
+        public String version() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+            catch (Exception e) { return ""; }
+        }
+
+        /** buka tautan di browser / pengunduh bawaan HP (mis. file APK update dari GitHub) */
+        @JavascriptInterface
+        public boolean openUrl(final String url) {
+            if (url == null || !(url.startsWith("https://github.com/") || url.startsWith("https://objects.githubusercontent.com/"))) return false;
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception e) { /* tidak ada browser */ }
+            });
+            return true;
+        }
+
         @JavascriptInterface
         public void share(final String text) {
             runOnUiThread(() -> {

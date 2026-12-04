@@ -137,6 +137,27 @@ const pillGhost = "btn-ghost flex h-8 cursor-pointer touch-manipulation items-ce
 const topBase = "calc(env(safe-area-inset-top, 0px) + clamp(46px, 15dvh, 66px) + 8px)";
 const rightPos = "calc(env(safe-area-inset-right, 0px) + 8px)";
 
+const REPO = "mcsariyandi/Biliar-3D";
+/** true bila versi a lebih baru dari b (mis. "13.9" > "13.8", "14.1" > "13.20") */
+function isNewer(a: string, b: string) {
+  const x = a.split(".").map((v) => parseInt(v, 10) || 0), y = b.split(".").map((v) => parseInt(v, 10) || 0);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
+  return false;
+}
+/** Ambil poin "Baru di versi ini" dari catatan rilis GitHub (markdown) */
+function releaseNotes(body: string) {
+  const lines = body.split(/\r?\n/);
+  let i = lines.findIndex((l) => /^#+\s*(baru|new)/i.test(l.trim()));
+  if (i < 0) i = 0; else i++;
+  const out: string[] = [];
+  for (; i < lines.length && out.length < 6; i++) {
+    const l = lines[i].trim();
+    if (/^#/.test(l) && out.length) break;
+    if (/^[-*]\s+/.test(l)) out.push(l.replace(/^[-*]\s+/, "").replace(/\*\*/g, "").replace(/\*/g, "").slice(0, 160));
+  }
+  return out;
+}
+
 const fmtDur = (ms: number) => {
   const m = Math.floor(ms / 60000);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
@@ -178,6 +199,35 @@ export default function App() {
   const [myLv, setMyLv] = useState(() => store.myLevels());
   const editSrc = useRef<{ cue: { x: number; y: number }; balls: { n: number; x: number; y: number }[] } | null>(null);
   const [openWorld, setOpenWorld] = useState(1);
+  /* ---- Cek versi APK terbaru di GitHub Releases (sekali tiap aplikasi dibuka) ---- */
+  const [newVer, setNewVer] = useState<{ ver: string; cur: string; apk: string; page: string; notes: string[] } | null>(null);
+  useEffect(() => {
+    const br = (window as any).AndroidBridge;
+    const force = /[?&]updcheck=([\d.]+)/.exec(location.search);
+    let cur = force ? force[1] : "";
+    try { if (!cur && br?.version) cur = String(br.version() || ""); } catch { /* abaikan */ }
+    if (!cur) cur = String(import.meta.env.VITE_APP_VERSION || "");
+    if (!(br?.isApp || force) || !/^\d+(\.\d+)*$/.test(cur)) return; // hanya di aplikasi Android
+    const ctl = new AbortController();
+    const tm = window.setTimeout(() => {
+      fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { signal: ctl.signal, headers: { Accept: "application/vnd.github+json" } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!d || d.draft || d.prerelease) return;
+          const ver = String(d.tag_name || "").replace(/^v/i, "");
+          if (!isNewer(ver, cur)) return;
+          const apk = (d.assets || []).find((a: { name: string }) => /\.apk$/i.test(a.name));
+          setNewVer({ ver, cur, apk: apk ? apk.browser_download_url : "", page: d.html_url || `https://github.com/${REPO}/releases/latest`, notes: releaseNotes(String(d.body || "")) });
+        })
+        .catch(() => { /* tanpa internet: dicek lagi saat aplikasi dibuka berikutnya */ });
+    }, 2500);
+    return () => { clearTimeout(tm); ctl.abort(); };
+  }, []);
+  const openExternal = (url: string) => {
+    const br = (window as any).AndroidBridge;
+    try { if (br?.openUrl && br.openUrl(url)) return; } catch { /* lanjut */ }
+    window.open(url, "_blank", "noopener");
+  };
   /* ---- Nickname wajib saat pertama membuka aplikasi ---- */
   const nickOk = (v: string) => v.trim().length >= 2;
   const [nickDraft, setNickDraft] = useState("");
@@ -1385,6 +1435,7 @@ export default function App() {
 
   backRef.current = () => {
     if (!nickOk(settingsRef.current.name) || nickLost) return false;
+    if (newVer) { setNewVer(null); return true; }
     if (video) { closeVideo(); return true; }
     if (board) { setBoard(null); return true; }
     if (rec) { stopRec(); return true; }
@@ -1839,6 +1890,31 @@ export default function App() {
               <ActionButton variant="green" onClick={click(saveVideo)}>💾 {t("videoSave")}</ActionButton>
               <ActionButton variant="gold" onClick={click(shareVideo)}>📤 {t("videoShare")}</ActionButton>
             </div>
+          </div>
+        </div>
+      )}
+
+      {newVer && !needNick && (
+        <div className="fixed inset-0 z-[75] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={t("updTitle")}>
+          <div className="glass rise relative flex max-h-[92dvh] w-full max-w-[440px] flex-col gap-2 rounded-[22px] px-5 pb-4 pt-5">
+            <span className="gold-rule" />
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-gold/60 bg-gold/[.12] text-[20px]">⬆️</span>
+              <div className="min-w-0">
+                <div className="font-display text-[19px] font-semibold leading-tight text-gold-hi">{t("updTitle")}</div>
+                <div className="text-[12px] text-ivory/75">{t("updBody", { v: newVer.ver, c: newVer.cur })}</div>
+              </div>
+            </div>
+            {newVer.notes.length > 0 && (
+              <ul className="scroll-fade min-h-0 flex-1 space-y-1 overflow-y-auto rounded-xl bg-black/25 px-3 py-2 text-[12px] leading-snug text-ivory/85">
+                {newVer.notes.map((n, i) => <li key={i}>• {n}</li>)}
+              </ul>
+            )}
+            <div className="mt-1 flex gap-2">
+              <ActionButton variant="ghost" onClick={click(() => setNewVer(null))}>{t("updLater")}</ActionButton>
+              <ActionButton variant="gold" onClick={click(() => { openExternal(newVer.apk || newVer.page); toast(t("updStarted")); setNewVer(null); })}>{t("updNow")}</ActionButton>
+            </div>
+            <button onClick={click(() => openExternal(newVer.page))} className="cursor-pointer self-center text-[11.5px] text-gold underline-offset-2 hover:underline">{t("updGithub")}</button>
           </div>
         </div>
       )}

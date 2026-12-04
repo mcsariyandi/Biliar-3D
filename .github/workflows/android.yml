@@ -24,6 +24,8 @@ jobs:
           cache: npm
 
       - name: Build game (satu file HTML)
+        env:
+          VITE_APP_VERSION: 13.${{ github.run_number }}
         run: |
           npm ci
           npm run build
