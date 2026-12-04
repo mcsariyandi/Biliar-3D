@@ -474,4 +474,9 @@
 "venue_rooftop":"Terrazza",
 "helpDaily":"**Sfida giornaliera ed editor:** il menu Colpi ad effetto ha un nuovo livello ogni giorno con classifica online, più un editor per creare i tuoi livelli e condividerli tramite codice.",
 "helpCareer":"**Carriera:** 12 avversari con stili diversi (aggressivo, difensivo, mago dell'effetto) in tante città e sale.",
-"helpReplay":"**Replay:** il pulsante replay riproduce il tuo ultimo tiro (¼×, ½×, 1×). Il tiro decisivo viene riprodotto automaticamente."}
+"helpReplay":"**Replay:** il pulsante replay riproduce il tuo ultimo tiro (¼×, ½×, 1×). Il tiro decisivo viene riprodotto automaticamente.",
+"exitApp":"Esci",
+"exitTitle":"Uscire da Biliardo 3D?",
+"exitBody":"Progressi, statistiche e impostazioni sono salvati.",
+"exitOnline":"Sei in una partita online. Se esci, l'avversario saprà che hai lasciato la stanza.",
+"exitYes":"Esci"}

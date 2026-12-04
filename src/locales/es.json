@@ -474,4 +474,9 @@
 "venue_rooftop":"Azotea",
 "helpDaily":"**Desafío diario y editor:** el menú de Tiros de truco tiene un nivel nuevo cada día con clasificación en línea, y un editor para crear tus niveles y compartirlos como códigos.",
 "helpCareer":"**Carrera:** 12 rivales con estilos distintos (agresivo, defensivo, mago del efecto) en muchas ciudades y salas.",
-"helpReplay":"**Repetición:** el botón de repetir reproduce tu último tiro (¼×, ½×, 1×). El tiro decisivo se repite automáticamente."}
+"helpReplay":"**Repetición:** el botón de repetir reproduce tu último tiro (¼×, ½×, 1×). El tiro decisivo se repite automáticamente.",
+"exitApp":"Salir",
+"exitTitle":"¿Salir de Billar 3D?",
+"exitBody":"Tu progreso, estadísticas y ajustes están guardados.",
+"exitOnline":"Estás en una partida en línea. Si sales, se avisará a tu rival de que abandonaste la sala.",
+"exitYes":"Salir"}

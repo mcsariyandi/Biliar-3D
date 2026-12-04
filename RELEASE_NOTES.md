@@ -1,6 +1,7 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- 🚪 **Tombol Keluar** di menu samping (di bawah Cara Main), lengkap dengan konfirmasi. Tombol back di menu utama juga menampilkan konfirmasi keluar dalam bahasa yang dipilih.
 - 🌍 **14 bahasa** — English, Indonesia, Español, Português (BR), Français, Deutsch, Italiano, Русский, Türkçe, Tiếng Việt, ไทย, 简体中文, 日本語, 한국어. Bahasa otomatis mengikuti bahasa HP, dan bisa diganti lewat menu pilihan bahasa yang baru.
 - 🌐 **Versi web** — game juga bisa dimainkan lewat browser. Saat dibuka lewat link web, kamu bisa memilih memasang APK Android atau langsung main di browser.
 - ⬆️ **Pemberitahuan update otomatis** — saat versi baru rilis, muncul pop-up *Update sekarang* atau *Nanti*. Pilih Nanti, pop-up muncul lagi saat aplikasi dibuka berikutnya. Update langsung mengunduh APK terbaru dari GitHub.

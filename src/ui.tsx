@@ -86,6 +86,7 @@ export const NavIcon = ({ id, className }: { id: string; className?: string }) =
     case "stats": return svg(className, <><path d="M4 20h16" /><path d="M7 20v-6M12 20V8M17 20v-9" strokeWidth="2.4" /></>);
     case "custom": return svg(className, <><path d="M4 20l9.5-9.5" strokeWidth="2.2" /><circle cx="17" cy="7" r="3.2" /><path d="M14.5 4.5l5 5" /></>);
     case "settings": return svg(className, <><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2" /><circle cx="12" cy="12" r="7" /></>);
+    case "exit": return svg(className, <><path d="M12 3.5v8" strokeWidth="2.2" /><path d="M7.2 6.6a7.5 7.5 0 1 0 9.6 0" /></>);
     case "help": return svg(className, <><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4" /><circle cx="12" cy="16.6" r=".6" fill="currentColor" /></>);
     default: return null;
   }

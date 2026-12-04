@@ -474,4 +474,9 @@
 "venue_rooftop":"Sân thượng",
 "helpDaily":"**Thử thách hằng ngày và trình tạo màn:** menu Cú đánh khó có màn mới mỗi ngày kèm bảng xếp hạng trực tuyến, cùng trình tạo màn để tự làm màn và chia sẻ bằng mã.",
 "helpCareer":"**Sự nghiệp:** 12 đối thủ với phong cách khác nhau (tấn công, phòng thủ, phù thủy xoáy) ở nhiều thành phố và phòng chơi.",
-"helpReplay":"**Phát lại:** nút phát lại chiếu lại cú đánh gần nhất (¼×, ½×, 1×). Cú quyết định được phát lại tự động."}
+"helpReplay":"**Phát lại:** nút phát lại chiếu lại cú đánh gần nhất (¼×, ½×, 1×). Cú quyết định được phát lại tự động.",
+"exitApp":"Thoát",
+"exitTitle":"Thoát Bi-a 3D?",
+"exitBody":"Tiến trình, thống kê và cài đặt của bạn đã được lưu.",
+"exitOnline":"Bạn đang trong trận trực tuyến. Nếu thoát, đối thủ sẽ được báo là bạn đã rời phòng.",
+"exitYes":"Thoát"}

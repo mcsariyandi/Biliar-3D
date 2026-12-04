@@ -474,4 +474,9 @@
 "venue_rooftop":"Çatı katı",
 "helpDaily":"**Günlük meydan okuma ve düzenleyici:** Trick shot menüsünde her gün çevrimiçi sıralamalı yeni bir seviye ve kendi seviyelerini yapıp kodla paylaşabileceğin bir düzenleyici var.",
 "helpCareer":"**Kariyer:** birçok şehir ve salonda farklı tarzlarda 12 rakip (agresif, savunmacı, falso büyücüsü).",
-"helpReplay":"**Tekrar:** tekrar düğmesi son vuruşunu oynatır (¼×, ½×, 1×). Belirleyici vuruş otomatik tekrarlanır."}
+"helpReplay":"**Tekrar:** tekrar düğmesi son vuruşunu oynatır (¼×, ½×, 1×). Belirleyici vuruş otomatik tekrarlanır.",
+"exitApp":"Çıkış",
+"exitTitle":"Bilardo 3D'den çıkılsın mı?",
+"exitBody":"İlerlemen, istatistiklerin ve ayarların kaydedildi.",
+"exitOnline":"Çevrimiçi bir maçtasın. Çıkarsan rakibine odadan ayrıldığın bildirilir.",
+"exitYes":"Çık"}

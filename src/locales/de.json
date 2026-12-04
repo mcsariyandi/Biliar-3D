@@ -474,4 +474,9 @@
 "venue_rooftop":"Dachterrasse",
 "helpDaily":"**Tagesherausforderung & Editor:** im Trickstoß-Menü gibt es jeden Tag ein neues Level mit Online-Rangliste sowie einen Editor, um eigene Level zu bauen und per Code zu teilen.",
 "helpCareer":"**Karriere:** 12 Gegner mit unterschiedlichen Stilen (aggressiv, defensiv, Effet-Zauberer) in vielen Städten und Räumen.",
-"helpReplay":"**Wiederholung:** die Wiederholungstaste spielt deinen letzten Stoß ab (¼×, ½×, 1×). Der entscheidende Stoß wird automatisch wiederholt."}
+"helpReplay":"**Wiederholung:** die Wiederholungstaste spielt deinen letzten Stoß ab (¼×, ½×, 1×). Der entscheidende Stoß wird automatisch wiederholt.",
+"exitApp":"Beenden",
+"exitTitle":"Billard 3D beenden?",
+"exitBody":"Fortschritt, Statistik und Einstellungen sind gespeichert.",
+"exitOnline":"Du bist in einem Onlinespiel. Wenn du beendest, erfährt dein Gegner, dass du den Raum verlassen hast.",
+"exitYes":"Beenden"}

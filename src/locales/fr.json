@@ -474,4 +474,9 @@
 "venue_rooftop":"Toit-terrasse",
 "helpDaily":"**Défi du jour et éditeur :** le menu Trick shots propose un nouveau niveau chaque jour avec un classement en ligne, et un éditeur pour créer vos niveaux et les partager par code.",
 "helpCareer":"**Carrière :** 12 adversaires aux styles différents (agressif, défensif, roi de l'effet) dans de nombreuses villes et salles.",
-"helpReplay":"**Replay :** le bouton replay rejoue votre dernier coup (¼×, ½×, 1×). Le coup décisif est rejoué automatiquement."}
+"helpReplay":"**Replay :** le bouton replay rejoue votre dernier coup (¼×, ½×, 1×). Le coup décisif est rejoué automatiquement.",
+"exitApp":"Quitter",
+"exitTitle":"Quitter Billard 3D ?",
+"exitBody":"Votre progression, vos stats et vos réglages sont enregistrés.",
+"exitOnline":"Vous êtes en partie en ligne. Si vous quittez, votre adversaire sera prévenu que vous avez quitté le salon.",
+"exitYes":"Quitter"}

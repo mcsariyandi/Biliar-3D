@@ -474,4 +474,9 @@
 "venue_rooftop":"Terraço",
 "helpDaily":"**Desafio diário e editor:** o menu de Tacadas de efeito tem uma fase nova todo dia com ranking online, além de um editor para criar fases e compartilhá-las por código.",
 "helpCareer":"**Carreira:** 12 adversários com estilos diferentes (agressivo, defensivo, mestre do efeito) em várias cidades e salas.",
-"helpReplay":"**Replay:** o botão de replay mostra sua última tacada (¼×, ½×, 1×). A tacada decisiva repete automaticamente."}
+"helpReplay":"**Replay:** o botão de replay mostra sua última tacada (¼×, ½×, 1×). A tacada decisiva repete automaticamente.",
+"exitApp":"Sair",
+"exitTitle":"Sair do Sinuca 3D?",
+"exitBody":"Seu progresso, estatísticas e ajustes estão salvos.",
+"exitOnline":"Você está numa partida online. Se sair, o adversário será avisado de que você saiu da sala.",
+"exitYes":"Sair"}

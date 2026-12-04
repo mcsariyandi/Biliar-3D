@@ -203,6 +203,17 @@ export default function App() {
   const [myLv, setMyLv] = useState(() => store.myLevels());
   const editSrc = useRef<{ cue: { x: number; y: number }; balls: { n: number; x: number; y: number }[] } | null>(null);
   const [openWorld, setOpenWorld] = useState(1);
+  /* ---- Keluar dari aplikasi (khusus APK Android) ---- */
+  const isApp = !!(window as any).AndroidBridge?.exitApp;
+  const [confirmExit, setConfirmExit] = useState(false);
+  const exitApp = () => {
+    setConfirmExit(false);
+    try { if (linkRef.current || specRef.current) leaveOnline(); } catch { /* abaikan */ }
+    if (mmRef.current) stopSearch();
+    musicRef.current?.pause();
+    engineRef.current?.appPause(); // simpan waktu main & statistik
+    window.setTimeout(() => { try { (window as any).AndroidBridge.exitApp(); } catch { /* abaikan */ } }, 300);
+  };
   /* ---- Cek versi APK terbaru di GitHub Releases (sekali tiap aplikasi dibuka) ---- */
   const [newVer, setNewVer] = useState<{ ver: string; cur: string; apk: string; page: string; notes: string[] } | null>(null);
   useEffect(() => {
@@ -1455,6 +1466,7 @@ export default function App() {
 
   backRef.current = () => {
     if (!nickOk(settingsRef.current.name) || nickLost) return false;
+    if (confirmExit) { setConfirmExit(false); return true; }
     if (newVer) { setNewVer(null); return true; }
     if (webChoice) { chooseWeb(); return true; }
     if (video) { closeVideo(); return true; }
@@ -1472,6 +1484,8 @@ export default function App() {
     if (!menu && active) { setMenu(true); return true; }
     if (menu && view !== "home") { setView("home"); return true; }
     if (menu && active) { setMenu(false); return true; }
+    // tombol back di menu utama: tampilkan konfirmasi keluar dalam bahasa pemain
+    if (isApp && !needNick && !webChoice) { setConfirmExit(true); return true; }
     return false;
   };
   const solo = st?.solo;
@@ -1676,6 +1690,15 @@ export default function App() {
                   </button>
                 );
               })}
+              {isApp && (
+                <button
+                  onClick={click(() => setConfirmExit(true))}
+                  className="mt-1 flex w-[58px] shrink-0 cursor-pointer touch-manipulation flex-col items-center gap-0.5 rounded-xl border-t border-white/[.07] px-0.5 pb-1.5 pt-2 text-[9.5px] font-semibold leading-tight text-[#f3b3ad]/80 transition duration-200 hover:text-[#f3b3ad]"
+                >
+                  <NavIcon id="exit" className="text-[19px]" />
+                  <span className="line-clamp-2 w-full break-words text-center [overflow-wrap:anywhere]">{t("exitApp")}</span>
+                </button>
+              )}
             </nav>
 
             <div className="flex min-w-0 flex-1 flex-col">
@@ -1999,6 +2022,20 @@ export default function App() {
               {nickBusy ? t("nickChecking") : nickOk(nickDraft) ? t("nickBtn") : t("nickShort")}
             </button>
           </form>
+        </div>
+      )}
+
+      {confirmExit && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4" role="dialog" aria-modal="true" aria-label={t("exitTitle")}>
+          <div className="glass rise relative w-full max-w-[360px] rounded-[22px] p-5">
+            <span className="gold-rule" />
+            <div className="mb-1.5 flex items-center gap-2 font-display text-[20px] font-semibold text-ivory"><NavIcon id="exit" className="text-[20px] text-[#f3b3ad]" /> {t("exitTitle")}</div>
+            <p className="mb-4 text-[13px] leading-normal text-ivory/85">{online && online.status === "playing" && online.role !== "spectator" ? t("exitOnline") : t("exitBody")}</p>
+            <div className="flex gap-2">
+              <ActionButton variant="ghost" onClick={click(() => setConfirmExit(false))}>{t("cancel")}</ActionButton>
+              <ActionButton variant="gold" onClick={exitApp}>{t("exitYes")}</ActionButton>
+            </div>
+          </div>
         </div>
       )}
 
