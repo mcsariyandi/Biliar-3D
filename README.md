@@ -24,7 +24,7 @@ atau duel online melawan teman maupun pemain acak.
 - Batas waktu **45 detik** per giliran, dan stik serta garis bidik lawan terlihat langsung (tenaga pukulannya tetap rahasia).
 - **Lanjut main** — koneksi putus atau aplikasi tertutup? Buka lagi dan tekan *Lanjutkan*.
 - **Peringkat** — Main cepat memakai rating: naik dari Perunggu, Perak, Emas, Platinum, sampai Berlian. Lawan dicari yang rating-nya mirip.
-- **Mode penonton** — pilih dari daftar pertandingan yang sedang berlangsung (nickname kedua pemain, mode, dan jumlah penonton), atau masukkan kode room teman. Penonton bisa membaca chat pemain, dan pemain melihat berapa orang yang sedang menonton. Tidak mau ditonton orang asing? Matikan *Tampilkan pertandinganku di daftar tonton*.
+- **Mode penonton** — pilih dari daftar pertandingan yang sedang berlangsung (nickname kedua pemain, mode, dan jumlah penonton), atau masukkan kode room teman. Chat hanya antara kedua pemain (penonton tidak bisa membacanya), dan pemain melihat berapa orang yang sedang menonton. Tidak mau ditonton orang asing? Matikan *Tampilkan pertandinganku di daftar tonton*.
 - **Rekor** menang–kalah terhadap setiap lawan.
 
 ## Grafik & kamera

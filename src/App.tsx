@@ -687,7 +687,7 @@ export default function App() {
         else if (tp === "start") specStart(d, null);
         else if (tp === "sync") { if (e.netActive() && specGid.current === d?.gid) e.netApplySync(d.st); else specStart(d, d?.st); }
         else if (tp === "emo") showEmote(from, Number(d?.i) || 0);
-        else if (tp === "chat") addChat(from, namesRef.current[from] || t(from ? "p2" : "p1"), d, false);
+        else if (tp === "chat") return; // chat hanya untuk kedua pemain, penonton tidak ikut membaca
         else if (tp === "viewers") setViewers(Number(d?.n) || 0);
         else if (["hello", "join", "needsync", "again", "full", "badver"].includes(tp)) return;
         else (e.netMessage as unknown as (t: string, d: unknown, f: number) => void)(tp, d, from);
@@ -1698,7 +1698,7 @@ export default function App() {
       )}
 
       {/* Chat (pemain & penonton) */}
-      {showTools && !st?.replaying && online?.status === "playing" && (
+      {showTools && !st?.replaying && online?.status === "playing" && online.role !== "spectator" && (
         <div className="fixed z-5" style={{ top: `calc(${topBase} + 92px)`, right: rightPos }}>
           <RoundBtn label={t("chatBtn")} active={chatOpen} onClick={click(() => openChat(!chatOpen))}>
             <span className="text-[18px] leading-none">💬</span>
@@ -1708,7 +1708,7 @@ export default function App() {
           )}
         </div>
       )}
-      {showTools && chatOpen && online?.status === "playing" && (
+      {showTools && chatOpen && online?.status === "playing" && online.role !== "spectator" && (
         <div
           className="glass rise fixed z-6 flex w-[min(300px,calc(100vw-84px))] flex-col gap-1.5 rounded-2xl p-2"
           style={{ top: topBase, right: `calc(${rightPos} + 48px)`, maxHeight: `calc(100dvh - ${topBase} - 10px)` }}
@@ -1722,8 +1722,6 @@ export default function App() {
             >{chatMuted ? "🔇" : "🔔"}</button>
             <button aria-label={"✕ " + t("chatBtn")} onClick={click(() => openChat(false))} className="btn-ghost cursor-pointer rounded-full px-2 py-0.5 text-[13px] touch-manipulation">✕</button>
           </div>
-          {online.role !== "spectator" && (
-            <>
               <form className="flex shrink-0 gap-1.5" onSubmit={(e) => { e.preventDefault(); sendChat({ m: chatDraft }); }}>
                 <input
                   className={`${inputCls} min-w-0 flex-1 !rounded-full !py-1 !text-[13.5px]`} value={chatDraft} maxLength={CHAT_MAX} placeholder={t("chatPh")}
@@ -1743,8 +1741,6 @@ export default function App() {
                   </button>
                 ))}
               </div>
-            </>
-          )}
           {chatMuted && <div className="text-[11px] text-[#f3b3ad]">🔇 {t("chatMuted")}</div>}
           <div className="flex min-h-[40px] flex-col gap-1 overflow-y-auto rounded-xl bg-black/30 p-1.5 [-webkit-user-select:text] [user-select:text]">
             {chatLog.length === 0 ? (

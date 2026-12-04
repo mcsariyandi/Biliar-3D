@@ -3,7 +3,8 @@
 ### Baru di versi ini
 - 💬 **Chat saat bertanding online** — ketik pesan bebas, atau pakai frasa cepat (*Halo!*, *Semoga beruntung!*, *Pukulan bagus!*, *Main lagi?*, dll.) yang otomatis tampil dalam bahasa lawan. Emote kini ada di panel yang sama. Pesan baru muncul sebentar di layar dengan tanda angka di tombol chat. Kata kasar disensor otomatis, dan chat lawan bisa dibisukan.
 - 🔴 **Daftar pertandingan live** — di tab Online kini ada daftar pertandingan yang sedang berlangsung, lengkap dengan nickname kedua pemain, mode, lama main, dan jumlah penonton. Tekan *Tonton* untuk langsung menonton, tanpa perlu kode.
-- 👀 **Jumlah penonton** — pemain dan penonton bisa melihat berapa orang yang sedang menonton. Penonton juga bisa membaca chat pemain.
+- 👀 **Jumlah penonton** — pemain dan penonton bisa melihat berapa orang yang sedang menonton.
+- 🤐 **Chat khusus pemain** — penonton tidak bisa membaca chat dan tidak punya tombol chat.
 - 🔒 **Privasi** — matikan *Tampilkan pertandinganku di daftar tonton* bila tidak ingin pertandinganmu muncul di daftar (cukup salah satu pemain yang mematikannya). Teman tetap bisa menonton lewat kode room.
 - ⏱️ **Batas waktu online saat lawan terputus** — jika waktu giliran lawan habis tetapi HP-nya offline, permainan tetap berlanjut (kamu mendapat bola di tangan). Saat lawan tersambung lagi, kedua HP otomatis disamakan.
 - 🤫 **Tenaga pukulan lawan dirahasiakan** — tarikan stik dan bar tenaga lawan tidak lagi terlihat saat ia membidik.
