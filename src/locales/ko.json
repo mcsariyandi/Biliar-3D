@@ -636,5 +636,17 @@
 "balls_candy":"캔디",
 "balls_midnight":"미드나잇",
 "balls_jewel":"주얼",
-"balls_gold":"앤티크 골드"
+"balls_gold":"앤티크 골드",
+"lbRating":"레이팅",
+"lbPvp":"대 플레이어",
+"lbCpu":"대 컴퓨터",
+"lbAll":"전체",
+"lbMine":"내 승리: {n}",
+"lbPvpDesc":"빠른 대전 & 온라인 방",
+"lbCpuAllDesc":"모든 컴퓨터 난이도",
+"lbCpuDesc":"컴퓨터 난이도: {lv}",
+"lbEmpty":"이 카테고리에 아직 플레이어가 없어요.",
+"lbWinsN":"{n}승",
+"lbNote":"모든 모드의 승리가 집계돼요: 빠른 대전과 방(대 플레이어), 토너먼트와 커리어를 포함한 대 컴퓨터. 한 폰 2인 플레이는 제외. 대 컴퓨터 승리는 이번 버전부터 기록돼요.",
+"lbAllTime":"전체 기간"
 }

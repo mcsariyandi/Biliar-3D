@@ -636,5 +636,17 @@
 "balls_candy":"Bonbon",
 "balls_midnight":"Minuit",
 "balls_jewel":"Joyau",
-"balls_gold":"Or ancien"
+"balls_gold":"Or ancien",
+"lbRating":"Classement",
+"lbPvp":"Contre joueurs",
+"lbCpu":"Contre l'ordi",
+"lbAll":"Tous",
+"lbMine":"Tes victoires : {n}",
+"lbPvpDesc":"Partie rapide et salons en ligne",
+"lbCpuAllDesc":"Tous les niveaux de l'ordi",
+"lbCpuDesc":"Ordi niveau {lv}",
+"lbEmpty":"Aucun joueur dans cette catégorie.",
+"lbWinsN":"{n} victoires",
+"lbNote":"Les victoires de tous les modes comptent : partie rapide et salons (contre joueurs), et contre l'ordi, tournoi et carrière inclus. 2 joueurs sur 1 téléphone ne compte pas. Les victoires contre l'ordi sont comptées à partir de cette version.",
+"lbAllTime":"Depuis toujours"
 }

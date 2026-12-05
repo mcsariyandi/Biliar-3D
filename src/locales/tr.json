@@ -636,5 +636,17 @@
 "balls_candy":"Şeker",
 "balls_midnight":"Gece yarısı",
 "balls_jewel":"Mücevher",
-"balls_gold":"Antik altın"
+"balls_gold":"Antik altın",
+"lbRating":"Puan",
+"lbPvp":"Oyunculara karşı",
+"lbCpu":"Bilgisayara karşı",
+"lbAll":"Tümü",
+"lbMine":"Galibiyetlerin: {n}",
+"lbPvpDesc":"Hızlı maç ve çevrimiçi odalar",
+"lbCpuAllDesc":"Tüm bilgisayar seviyeleri",
+"lbCpuDesc":"Bilgisayar seviyesi: {lv}",
+"lbEmpty":"Bu kategoride henüz oyuncu yok.",
+"lbWinsN":"{n} galibiyet",
+"lbNote":"Her moddaki galibiyet sayılır: hızlı maç ve odalar (oyunculara karşı), turnuva ve kariyer dahil bilgisayara karşı. Tek telefonda 2 oyuncu sayılmaz. Bilgisayar galibiyetleri bu sürümden itibaren sayılır.",
+"lbAllTime":"Tüm zamanlar"
 }

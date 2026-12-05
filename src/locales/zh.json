@@ -636,5 +636,17 @@
 "balls_candy":"糖果",
 "balls_midnight":"午夜",
 "balls_jewel":"宝石",
-"balls_gold":"古金"
+"balls_gold":"古金",
+"lbRating":"积分",
+"lbPvp":"对战玩家",
+"lbCpu":"对战电脑",
+"lbAll":"全部",
+"lbMine":"你的胜场：{n}",
+"lbPvpDesc":"快速匹配和在线房间",
+"lbCpuAllDesc":"所有电脑难度",
+"lbCpuDesc":"电脑难度：{lv}",
+"lbEmpty":"此类别还没有玩家。",
+"lbWinsN":"{n} 胜",
+"lbNote":"任何模式的胜利都计入：快速匹配和房间（对战玩家），对战电脑包括锦标赛和生涯。单机双人不计入。对战电脑的胜场从此版本开始记录。",
+"lbAllTime":"历史总榜"
 }

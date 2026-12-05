@@ -96,7 +96,7 @@ export class Social {
   isBlocked(u: string) { return !!u && this.blocked.some((f) => f.u === u); }
   private pendingOut: { topic: string; body: unknown }[] = [];
   private flushPending() { const q = this.pendingOut; this.pendingOut = []; for (const x of q) if (!this.pub(x.topic, x.body, true)) this.pendingOut.push(x); }
-  private pubRetained(topic: string, body: unknown) { if (!this.pub(topic, body, true)) this.pendingOut.push({ topic, body }); }
+  pubRetained(topic: string, body: unknown) { if (!this.pub(topic, body, true)) this.pendingOut.push({ topic, body }); }
   addFriendLocal(p: Person) {
     if (!p.u || p.u === this.me) return;
     if (!this.isFriend(p.u)) { this.friends = [...this.friends, p]; store(LS.friends, this.friends); this.conns.forEach((c) => c.sub([`${S}/pres/${p.u}`])); this.onFriendAdded?.(p); }
@@ -140,6 +140,12 @@ export class Social {
     if (!p.u) return;
     this.pubRetained(`${S}/rep/${p.u}/${this.me}`, { why: why.slice(0, 20), n: p.n, t: Date.now() });
     this.block(p);
+  }
+
+  /* ---- papan kemenangan terbanyak ---- */
+  publishWins(w: Record<string, number>) {
+    if (!this.name) return;
+    this.pubRetained(`${S}/wins/${this.me}`, { n: this.name, ...w, t: Date.now() });
   }
 
   /* ---- undangan main ---- */
@@ -255,5 +261,25 @@ export function reportCount(u: string, ms = 2500): Promise<number> {
       try { const o = JSON.parse(p); if (Date.now() - (Number(o.t) || 0) < 30 * 86400000) who.add(t.split("/").pop() || ""); } catch { /* abaikan */ }
     }, () => {}));
     window.setTimeout(() => { conns.forEach((c) => c.close()); res(who.size); }, ms);
+  });
+}
+
+/* ---- papan kemenangan terbanyak (satu entri per pemain berisi semua kategori) ---- */
+export type WinsEntry = { u: string; n: string; pvp: number; c0: number; c1: number; c2: number; c3: number; t: number };
+export function fetchWins(ms = 3200): Promise<{ list: WinsEntry[]; server: boolean }> {
+  return new Promise((res) => {
+    const got = new Map<string, WinsEntry>();
+    const num = (v: unknown) => { const x = Math.floor(Number(v)); return Number.isFinite(x) && x >= 0 && x < 1e6 ? x : 0; };
+    const conns = brokerList().map((url) => new MqttWs(url, [`${S}/wins/+`], (t, p) => {
+      if (!p) return;
+      try {
+        const o = JSON.parse(p), u = cleanU(t.split("/").pop());
+        if (!u) return;
+        const e = { u, n: cleanN(o.n) || "?", pvp: num(o.pvp), c0: num(o.c0), c1: num(o.c1), c2: num(o.c2), c3: num(o.c3), t: Number(o.t) || 0 };
+        const old = got.get(u);
+        if (!old || e.t > old.t) got.set(u, e);
+      } catch { /* abaikan */ }
+    }, () => {}));
+    window.setTimeout(() => { const server = conns.some((c) => c.ready); conns.forEach((c) => c.close()); res({ list: [...got.values()], server }); }, ms);
   });
 }

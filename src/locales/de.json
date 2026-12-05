@@ -636,5 +636,17 @@
 "balls_candy":"Bonbon",
 "balls_midnight":"Mitternacht",
 "balls_jewel":"Juwel",
-"balls_gold":"Antikgold"
+"balls_gold":"Antikgold",
+"lbRating":"Rating",
+"lbPvp":"Gegen Spieler",
+"lbCpu":"Gegen Computer",
+"lbAll":"Alle",
+"lbMine":"Deine Siege: {n}",
+"lbPvpDesc":"Schnelles Spiel & Online-Räume",
+"lbCpuAllDesc":"Alle Computerstufen",
+"lbCpuDesc":"Computer-Stufe {lv}",
+"lbEmpty":"Noch keine Spieler in dieser Kategorie.",
+"lbWinsN":"{n} Siege",
+"lbNote":"Siege in jedem Modus zählen: Schnelles Spiel & Räume (gegen Spieler) sowie gegen den Computer inkl. Turnier & Karriere. 2 Spieler an 1 Handy zählt nicht. Computer-Siege werden ab dieser Version gezählt.",
+"lbAllTime":"Gesamt"
 }

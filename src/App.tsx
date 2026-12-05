@@ -12,7 +12,7 @@ import { clothPreviewUrl } from "./game/cloths";
 import { Link, Matchmaker, Spectator, watchLive, NET_VERSION, claimNick, nickKey, cleanCode, newRoomCode, postDaily, fetchDaily, myDeviceId, type Role, type DailyEntry, type LiveMatch } from "./game/net";
 import { cleanChat, CHAT_MAX, QUICK_CHAT, ChatCrypto } from "./game/chat";
 import { addHighlight, listHighlights, getHighlight, removeHighlight, type HlMeta } from "./game/highlights";
-import { social, searchPlayers, postRank, fetchRanks, reportCount, seasonId, REPORT_HIDE, type Person, type Invite, type RankEntry } from "./game/social";
+import { social, searchPlayers, postRank, fetchRanks, fetchWins, reportCount, seasonId, REPORT_HIDE, type Person, type Invite, type RankEntry, type WinsEntry } from "./game/social";
 import {
   ActionButton,
   BallIcon,
@@ -1003,7 +1003,10 @@ export default function App() {
     social.setRating(store.profile.rating);
     social.start(nm.slice(0, 14));
     social.setName(nm.slice(0, 14));
+    const w = store.profile.wins;
+    if (w.pvp + w.c0 + w.c1 + w.c2 + w.c3 > 0) social.publishWins(w); // juga memperbarui nama di papan bila nickname berganti
   }, [settings.name, needNick]);
+  useEffect(() => { store.onWins(() => social.publishWins(store.profile.wins)); return () => store.onWins(null); }, []);
   // musim peringkat bulanan
   useEffect(() => {
     const r = store.seasonCheck(seasonId());
@@ -1749,6 +1752,16 @@ export default function App() {
     </div>
   );
   const [ranks, setRanks] = useState<{ list: RankEntry[]; server: boolean } | null>(null);
+  const [lbTab, setLbTab] = useState<"rating" | "pvp" | "cpu">("rating");
+  const [lbDiff, setLbDiff] = useState<"all" | "c0" | "c1" | "c2" | "c3">("all");
+  const [winsLb, setWinsLb] = useState<{ list: WinsEntry[]; server: boolean } | null>(null);
+  useEffect(() => {
+    if (!rankOpen || lbTab === "rating") return;
+    let live = true;
+    if (!winsLb) fetchWins().then((r) => { if (live) setWinsLb(r); });
+    return () => { live = false; };
+  }, [rankOpen, lbTab]);
+  useEffect(() => { if (!rankOpen) setWinsLb(null); }, [rankOpen]);
   useEffect(() => {
     if (!rankOpen) return;
     setRanks(null);
@@ -1767,11 +1780,24 @@ export default function App() {
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1">
               <div className="font-display text-[19px] font-semibold text-gold-hi">🏆 {t("rkTitle")}</div>
-              <div className="text-[11.5px] text-mute">{t("rkSeason", { s: seasonLabel })}</div>
+              <div className="text-[11.5px] text-mute">{lbTab === "rating" ? t("rkSeason", { s: seasonLabel }) : t("lbAllTime")}</div>
             </div>
             <button aria-label={"✕ " + t("rkTitle")} onClick={click(() => setRankOpen(false))} className="btn-ghost cursor-pointer rounded-full px-2.5 py-1 text-[13px]">✕</button>
           </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[.07] px-3 py-2">
+          <div className="flex shrink-0 gap-1 rounded-full bg-black/35 p-1">
+            {([["rating", "🏆 " + t("lbRating")], ["pvp", "⚔️ " + t("lbPvp")], ["cpu", "🤖 " + t("lbCpu")]] as const).map(([k, lab]) => (
+              <button key={k} onClick={click(() => setLbTab(k))} className={`flex-1 cursor-pointer truncate rounded-full px-2 py-1 text-[12px] font-bold touch-manipulation ${lbTab === k ? "bg-gold text-[#1a1408]" : "text-ivory/75"}`}>{lab}</button>
+            ))}
+          </div>
+          {lbTab === "cpu" && (
+            <div className="flex min-h-[26px] shrink-0 gap-1 overflow-x-auto [scrollbar-width:none]">
+              {([["all", t("lbAll")], ["c0", t("easy")], ["c1", t("medium")], ["c2", t("hard")], ["c3", td("skill3")]] as const).map(([k, lab]) => (
+                <button key={k} onClick={click(() => setLbDiff(k))} className={`shrink-0 cursor-pointer rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold touch-manipulation ${lbDiff === k ? "border-gold bg-gold/[.18] text-gold-hi" : "border-white/10 text-ivory/70"}`}>{lab}</button>
+              ))}
+            </div>
+          )}
+          {lbTab === "rating" ? (<>
+          <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[.07] px-3 py-1.5">
             <span className="text-[26px] leading-none">{TIER_ICON[store.tierOf()]}</span>
             <div className="min-w-0 flex-1">
               <div className="text-[13.5px] font-semibold text-ivory">{td("tier_" + store.tierOf())} · {store.profile.rating}</div>
@@ -1782,7 +1808,7 @@ export default function App() {
               <div className="text-[10px] text-mute">{pos >= 0 ? t("rkOf", { n: list.length }) : t("rkUnranked")}</div>
             </div>
           </div>
-          <div className="scroll-fade flex min-h-[120px] flex-1 flex-col gap-0.5 overflow-y-auto rounded-2xl bg-black/25 p-1.5">
+          <div className="scroll-fade flex min-h-[64px] flex-1 flex-col gap-0.5 overflow-y-auto rounded-2xl bg-black/25 p-1.5">
             {!ranks ? <p className="p-2 text-[12px] text-mute">{t("rkLoading")}</p>
               : !list.length ? <p className="p-2 text-[12px] text-mute">{ranks.server ? t("rkEmpty") : t("liveOffline")}</p>
               : list.slice(0, 100).map((r, i) => (
@@ -1795,6 +1821,38 @@ export default function App() {
               ))}
           </div>
           <p className="text-[10.5px] leading-snug text-mute">{t("rkNote", { a: store.SEASON_REWARD.bronze, b: store.SEASON_REWARD.diamond })}</p>
+          </>) : (() => {
+            const key = (lbTab === "pvp" ? "pvp" : lbDiff) as "pvp" | "all" | "c0" | "c1" | "c2" | "c3";
+            const val = (e: { pvp: number; c0: number; c1: number; c2: number; c3: number }) => (key === "all" ? e.c0 + e.c1 + e.c2 + e.c3 : e[key]);
+            const all = winsLb?.list || [];
+            const lst = all.filter((e) => val(e) > 0).sort((a2, b2) => val(b2) - val(a2) || a2.t - b2.t);
+            const mine = val(store.profile.wins), p2 = lst.findIndex((e) => e.u === me);
+            return (<>
+              <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[.07] px-3 py-1.5">
+                <span className="text-[24px] leading-none">{lbTab === "pvp" ? "⚔️" : "🤖"}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13.5px] font-semibold text-ivory">{t("lbMine", { n: mine })}</div>
+                  <div className="truncate text-[11px] text-mute">{lbTab === "pvp" ? t("lbPvpDesc") : key === "all" ? t("lbCpuAllDesc") : t("lbCpuDesc", { lv: key === "c3" ? td("skill3") : t((["easy", "medium", "hard"] as Key[])[Number(key[1])]) })}</div>
+                </div>
+                <div className="text-right">
+                  <div className="font-display text-[18px] font-bold text-gold-hi">{p2 >= 0 ? "#" + (p2 + 1) : "—"}</div>
+                  <div className="text-[10px] text-mute">{p2 >= 0 ? t("rkOf", { n: lst.length }) : t("rkUnranked")}</div>
+                </div>
+              </div>
+              <div className="scroll-fade flex min-h-[64px] flex-1 flex-col gap-0.5 overflow-y-auto rounded-2xl bg-black/25 p-1.5">
+                {!winsLb ? <p className="p-2 text-[12px] text-mute">{t("rkLoading")}</p>
+                  : !lst.length ? <p className="p-2 text-[12px] text-mute">{winsLb.server ? t("lbEmpty") : t("liveOffline")}</p>
+                  : lst.slice(0, 100).map((r, i) => (
+                    <div key={r.u} className={`flex items-center gap-2 rounded-xl px-2 py-1 ${r.u === me ? "bg-gold/[.15] ring-1 ring-gold/50" : i % 2 ? "bg-white/[.025]" : ""}`}>
+                      <span className={`w-7 text-center font-display text-[13px] font-bold ${i < 3 ? "text-gold-hi" : "text-ivory/60"}`}>{i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ivory">{r.n}</span>
+                      <span className="text-right text-[12.5px] font-bold text-ivory">{t("lbWinsN", { n: val(r) })}</span>
+                    </div>
+                  ))}
+              </div>
+              <p className="shrink-0 text-[10px] leading-snug text-mute">{t("lbNote")}</p>
+            </>);
+          })()}
         </div>
       </div>
     );

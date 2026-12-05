@@ -636,5 +636,17 @@
 "balls_candy":"Doce",
 "balls_midnight":"Meia-noite",
 "balls_jewel":"Joia",
-"balls_gold":"Ouro antigo"
+"balls_gold":"Ouro antigo",
+"lbRating":"Rating",
+"lbPvp":"Contra jogadores",
+"lbCpu":"Contra o computador",
+"lbAll":"Todos",
+"lbMine":"Suas vitórias: {n}",
+"lbPvpDesc":"Partida rápida e salas online",
+"lbCpuAllDesc":"Todos os níveis do computador",
+"lbCpuDesc":"Computador nível {lv}",
+"lbEmpty":"Nenhum jogador nesta categoria ainda.",
+"lbWinsN":"{n} vitórias",
+"lbNote":"Vitórias em qualquer modo contam: partida rápida e salas (contra jogadores) e contra o computador, incluindo torneio e carreira. 2 jogadores em 1 celular não conta. Vitórias contra o computador contam a partir desta versão.",
+"lbAllTime":"Todos os tempos"
 }

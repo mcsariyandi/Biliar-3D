@@ -636,5 +636,17 @@
 "balls_candy":"Caramella",
 "balls_midnight":"Mezzanotte",
 "balls_jewel":"Gioiello",
-"balls_gold":"Oro antico"
+"balls_gold":"Oro antico",
+"lbRating":"Rating",
+"lbPvp":"Contro giocatori",
+"lbCpu":"Contro il computer",
+"lbAll":"Tutti",
+"lbMine":"Le tue vittorie: {n}",
+"lbPvpDesc":"Partita rapida e stanze online",
+"lbCpuAllDesc":"Tutti i livelli del computer",
+"lbCpuDesc":"Computer livello {lv}",
+"lbEmpty":"Ancora nessun giocatore in questa categoria.",
+"lbWinsN":"{n} vittorie",
+"lbNote":"Contano le vittorie in ogni modalità: partita rapida e stanze (contro giocatori) e contro il computer, inclusi torneo e carriera. 2 giocatori su 1 telefono non conta. Le vittorie contro il computer si contano da questa versione.",
+"lbAllTime":"Di sempre"
 }

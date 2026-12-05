@@ -636,5 +636,17 @@
 "balls_candy":"Caramelo",
 "balls_midnight":"Medianoche",
 "balls_jewel":"Joya",
-"balls_gold":"Oro antiguo"
+"balls_gold":"Oro antiguo",
+"lbRating":"Rating",
+"lbPvp":"Contra jugadores",
+"lbCpu":"Contra la CPU",
+"lbAll":"Todos",
+"lbMine":"Tus victorias: {n}",
+"lbPvpDesc":"Partida rápida y salas online",
+"lbCpuAllDesc":"Todos los niveles de CPU",
+"lbCpuDesc":"CPU nivel {lv}",
+"lbEmpty":"Aún no hay jugadores en esta categoría.",
+"lbWinsN":"{n} victorias",
+"lbNote":"Cuentan las victorias de cualquier modo: partida rápida y salas (contra jugadores) y contra la CPU, incluidos torneo y carrera. 2 jugadores en 1 móvil no cuenta. Las victorias contra la CPU se cuentan desde esta versión.",
+"lbAllTime":"Histórico"
 }

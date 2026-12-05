@@ -29,6 +29,8 @@ export type Profile = {
   coins: number; owned: string[];
   login: { day: string; streak: number };
   season: string; seasonBest: number; sWL: { w: number; l: number };
+  /** v13.21: jumlah kemenangan untuk papan "kemenangan terbanyak": lawan pemain & lawan komputer per tingkat (0 Mudah … 3 Legenda) */
+  wins: { pvp: number; c0: number; c1: number; c2: number; c3: number };
 };
 
 const KEY = "biliar8.profile.v1";
@@ -40,6 +42,7 @@ const blank = (): Profile => ({
   xp: 0, ach: {}, online: {},
   rating: 1000, ranked: { w: 0, l: 0 }, career: { stage: 0, wins: {} }, daily: {},
   coins: 0, owned: [], login: { day: "", streak: 0 }, season: "", seasonBest: 1000, sWL: { w: 0, l: 0 },
+  wins: { pvp: 0, c0: 0, c1: 0, c2: 0, c3: 0 },
 });
 
 function load(): Profile {
@@ -64,6 +67,9 @@ function load(): Profile {
       d.season = typeof raw.season === "string" ? raw.season : "";
       d.seasonBest = Number.isFinite(raw.seasonBest) ? raw.seasonBest : d.rating;
       d.sWL = raw.sWL && typeof raw.sWL === "object" ? { w: raw.sWL.w || 0, l: raw.sWL.l || 0 } : { w: 0, l: 0 };
+      if (raw.wins && typeof raw.wins === "object") for (const k of ["pvp", "c0", "c1", "c2", "c3"] as const) d.wins[k] = Math.max(0, Math.floor(Number(raw.wins[k]) || 0));
+      // pemain lama: kemenangan online yang sudah tercatat ikut dihitung (tingkat komputer belum pernah dicatat → mulai dari 0)
+      else d.wins.pvp = Object.values(d.online).reduce((a: number, r: any) => a + (Number(r?.w) || 0), 0);
       // pemain lama mendapat koin awal sesuai progresnya
       d.coins = Number.isFinite(raw.coins) ? Math.max(0, Math.floor(raw.coins)) : Math.min(3000, (raw.totals?.wins || 0) * 30 + Object.keys(d.ach).length * 50 + 200);
       // pemain lama: XP awal dihitung dari statistik yang sudah ada
@@ -129,6 +135,9 @@ export function unlock(id: AchId) {
   save();
   listener?.({ type: "ach", id });
 }
+let winsListener: (() => void) | null = null;
+export function onWins(fn: (() => void) | null) { winsListener = fn; }
+
 /* ====== Koin & toko ====== */
 export function addCoins(n: number, quiet = false) {
   n = Math.round(n);
@@ -216,6 +225,11 @@ export function recordGame(o: {
   profile.history.unshift({ t: Date.now(), mode: o.mode, won: o.won, note: o.note });
   profile.history.length = Math.min(profile.history.length, 30);
   if (o.online) recordOnline(o.online.name, o.won === true);
+  if (o.won === true) {
+    if (o.online) profile.wins.pvp++;
+    else if (o.cpuDiff != null) { const k = (["c0", "c1", "c2", "c3"] as const)[Math.max(0, Math.min(3, Math.round(o.cpuDiff)))]; profile.wins[k]++; }
+    winsListener?.();
+  }
   addXp(o.won === true ? (o.online ? 150 : 100) : o.won === false ? 30 : 40);
   addCoins(o.won === true ? (o.online ? 80 : 40 + (o.cpuDiff || 0) * 20) : o.won === false ? 15 : 20);
   if (t.wins >= 1) unlock("firstWin");

@@ -636,5 +636,17 @@
 "balls_candy":"Kẹo",
 "balls_midnight":"Nửa đêm",
 "balls_jewel":"Đá quý",
-"balls_gold":"Vàng cổ"
+"balls_gold":"Vàng cổ",
+"lbRating":"Điểm",
+"lbPvp":"Đấu người",
+"lbCpu":"Đấu máy",
+"lbAll":"Tất cả",
+"lbMine":"Số trận thắng: {n}",
+"lbPvpDesc":"Trận nhanh & phòng trực tuyến",
+"lbCpuAllDesc":"Mọi cấp độ máy",
+"lbCpuDesc":"Máy cấp {lv}",
+"lbEmpty":"Chưa có người chơi ở mục này.",
+"lbWinsN":"{n} thắng",
+"lbNote":"Tính thắng ở mọi chế độ: trận nhanh & phòng (đấu người), đấu máy gồm cả giải đấu & sự nghiệp. 2 người trên 1 máy không tính. Trận thắng máy được tính từ phiên bản này.",
+"lbAllTime":"Mọi thời đại"
 }
