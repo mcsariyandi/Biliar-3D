@@ -346,28 +346,65 @@ function paintClothPattern(c2, pat, cx0, cy0, cxw, cyh, pw, ph, CS) {
       for (let k = 0; k < 5; k++) { const a = a0 + (k / 5) * TAU; c2.beginPath(); c2.ellipse(x + Math.cos(a) * rad, y + Math.sin(a) * rad, rad * 0.8, rad * 0.5, a, 0, TAU); c2.fill(); }
     }
   } else if (pat === "lava") {
-    // retakan menyala: dilukis juga ke kanvas emisif
+    // kerak lava: lempeng batuan vulkanik (Worley/Voronoi) dengan retakan magma yang menyala.
+    // Dihitung per piksel sekali saat meja dibangun; albedo + peta emisif (bercahaya) dari data yang sama.
+    const RW = 768, RH = Math.round((RW * cyh) / cxw), ck = [RW, RH, cx0, cy0, cxw, cyh].join(",");
+    if (!LAVA_CACHE || LAVA_CACHE.k !== ck) LAVA_CACHE = { k: ck, ...lavaBake(RW, RH, cx0, cy0, cxw, cyh) };
+    const { alb, emc } = LAVA_CACHE;
+    c2.imageSmoothingEnabled = true; c2.drawImage(alb, cx0, cy0, cxw, cyh);
     const ec = mkCanvas(pw, ph), ex = ec.getContext("2d");
-    ex.fillStyle = "#000"; ex.fillRect(0, 0, pw, ph); ex.setTransform(CS, 0, 0, CS, -cx0 * CS, -cy0 * CS);
-    const paths = [];
-    for (let k = 0; k < 26; k++) {
-      let x = cx0 + r() * cxw, y = cy0 + r() * cyh, a = r() * TAU; const pts = [[x, y]];
-      for (let j = 0; j < 9; j++) { a += (r() - 0.5) * 1.4; const l = 14 + r() * 30; x += Math.cos(a) * l; y += Math.sin(a) * l; pts.push([x, y]); }
-      paths.push([pts, 0.6 + r() * 1.6]);
-    }
-    for (const [ctx, em] of [[c2, false], [ex, true]]) {
-      for (const [pts, w] of paths) {
-        ctx.save(); ctx.lineCap = ctx.lineJoin = "round";
-        if (!em) { ctx.shadowColor = "rgba(255,90,20,.9)"; ctx.shadowBlur = 6 * CS; }
-        ctx.strokeStyle = em ? "rgba(255,120,40,1)" : "rgba(255,110,30,.85)"; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
-        ctx.strokeStyle = em ? "rgba(255,230,140,1)" : "rgba(255,220,120,.9)"; ctx.lineWidth = w * 0.35; ctx.stroke(); ctx.restore();
-      }
-    }
+    ex.imageSmoothingEnabled = true; ex.drawImage(emc, 0, 0, pw, ph);
     c2.restore();
-    const t = new THREE.CanvasTexture(ec); t.colorSpace = THREE.SRGBColorSpace; return t;
+    const t = new THREE.CanvasTexture(ec); t.colorSpace = THREE.SRGBColorSpace; t.userData = { lava: true }; return t;
   }
   c2.restore();
   return null;
+}
+/** dihitung sekali per sesi (berat), lalu dipakai ulang setiap meja dibangun */
+let LAVA_CACHE = null;
+function lavaBake(RW, RH, cx0, cy0, cxw, cyh) {
+  {
+    const alb = mkCanvas(RW, RH), ax = alb.getContext("2d"), ai = ax.createImageData(RW, RH), ad = ai.data;
+    const emc = mkCanvas(RW, RH), emx = emc.getContext("2d"), ei = emx.createImageData(RW, RH), ed = ei.data;
+    const hsh = (x, y) => { let h = (x * 374761393 + y * 668265263) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const a = hsh(xi, yi), b = hsh(xi + 1, yi), c = hsh(xi, yi + 1), d = hsh(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+    const fbm = (x, y, o) => { let s = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += vn(x * f, y * f) * a; n += a; a *= 0.5; f *= 2.03; } return s / n; };
+    const CSZ = 66; // ukuran rata-rata lempeng kerak (satuan meja)
+    const seed = (gx, gy) => [(gx + 0.12 + hsh(gx + 91, gy + 7) * 0.76) * CSZ, (gy + 0.12 + hsh(gx + 3, gy + 177) * 0.76) * CSZ];
+    const mix = (a, b, t) => a + (b - a) * t, sm = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+    for (let j = 0; j < RH; j++) {
+      for (let i = 0; i < RW; i++) {
+        const u0 = cx0 + ((i + 0.5) / RW) * cxw, v0 = cy0 + ((j + 0.5) / RH) * cyh;
+        // lengkungkan ruang supaya retakan tidak lurus
+        const u = u0 + (fbm(u0 * 0.018, v0 * 0.018, 2) - 0.5) * 22, v = v0 + (fbm(u0 * 0.018 + 40, v0 * 0.018 + 9, 2) - 0.5) * 22;
+        const gx = Math.floor(u / CSZ), gy = Math.floor(v / CSZ);
+        let f1 = 1e9, f2 = 1e9, id = 0;
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+          const [sx, sy] = seed(gx + ox, gy + oy), d = Math.hypot(u - sx, v - sy);
+          if (d < f1) { f2 = f1; f1 = d; id = (gx + ox) * 131 + (gy + oy); } else if (d < f2) f2 = d;
+        }
+        const e = f2 - f1; // ~2× jarak ke tepi lempeng
+        const heat = sm(0.36, 0.74, fbm(u0 * 0.0055 + 13, v0 * 0.0055 + 5, 3)); // zona panas skala besar
+        const wid = 0.55 + 1.7 * fbm(u * 0.035 + 7, v * 0.035, 2) * (0.35 + heat);
+        const core = sm(wid, wid * 0.15, e);
+        const glow = Math.exp(-e / (2.2 + 4.5 * heat));
+        const hot = 0.12 + 0.88 * heat;
+        // kerak: batu basal gelap berpori, tiap lempeng sedikit beda warna, tepi lempeng terpanggang kemerahan
+        const rock = fbm(u * 0.11, v * 0.11, 2), pt = hsh(id, 5), pore = vn(u * 0.6, v * 0.6) > 0.82 ? 0.55 : 1;
+        let cr = mix(14, 46, rock * 0.75 + pt * 0.25) * pore, cg = mix(10, 32, rock * 0.75 + pt * 0.25) * pore, cb = mix(9, 26, rock * 0.7 + pt * 0.2) * pore;
+        cr += glow * hot * 75; cg += glow * hot * 14; cb += glow * hot * 3;
+        // warna magma: merah tua → jingga → kuning keputihan di inti retakan yang paling panas
+        const k = core * hot;
+        const mr = 255 * Math.min(1, 0.55 + k * 0.9), mg = 255 * Math.min(1, 0.06 + k * k * 0.95), mb = 255 * Math.min(1, k * k * k * 0.6);
+        const o = (j * RW + i) * 4;
+        ad[o] = Math.min(255, mix(cr, mr, core)); ad[o + 1] = Math.min(255, mix(cg, mg, core)); ad[o + 2] = Math.min(255, mix(cb, mb, core)); ad[o + 3] = 255;
+        ed[o] = Math.min(255, mr * k + 255 * glow * hot * 0.2); ed[o + 1] = Math.min(255, mg * k + 60 * glow * hot * 0.2); ed[o + 2] = Math.min(255, mb * k + 8 * glow * hot * 0.2); ed[o + 3] = 255;
+      }
+    }
+    ax.putImageData(ai, 0, 0); emx.putImageData(ei, 0, 0);
+    return { alb, emc };
+  }
 }
 
 /* ======================================================================= */
@@ -431,7 +468,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
 
   /* ====== Meja ====== */
   let T = null; // parameter meja aktif
-  let tableKey = "", neonMats = [];
+  let tableKey = "", neonMats = [], lavaMat = null;
   function setTable(p) {
     // p: { rules, neon, cloth:{h,s}, woodStops, neonA, neonB, pockets, R, headX, footX, snl, colourIds }
     const key = JSON.stringify([p.rules === "snooker" ? "s" : p.rules === "carom" ? "c" : "p", p.neon, p.cloth, p.woodStops, p.neon ? [p.neonA, p.neonB] : 0, p.R, quality, p.venue]);
@@ -528,7 +565,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
       map: clothTex, roughness: 0.95, metalness: 0, bumpMap: bump, bumpScale: 0.35, envMapIntensity: 0.25,
       emissive: neon || clothEm ? new THREE.Color(0xffffff) : new THREE.Color(0), emissiveMap: neon ? clothTex : clothEm, emissiveIntensity: neon ? 0.55 : clothEm ? 1 : 0,
     });
-    if (clothEm) neonMats.push([clothMat, 0.85, 0.25]);
+    lavaMat = clothEm && cPat === "lava" ? clothMat : null;
     if (neon) neonMats.push([clothMat, 0.45, 0.2]);
     const slateMat = new THREE.MeshStandardMaterial({ color: 0x15110d, roughness: 0.9 });
 
@@ -1408,6 +1445,8 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     for (const m of [gAim, gAimD, gObj, gTan, gP1, gP2]) if (m.visible) { const a = m.geometry.attributes.position.array; sig += "g" + q(a[0]) + q(a[2]) + q(a[9]) + q(a[11]); }
     if (ghostRing.visible) sig += "gh" + q(ghostRing.position.x) + q(ghostRing.position.z);
     if (bihRing.visible || np > 0 || nf || fr.sinking.length || fxLive) sig += "anim" + now;
+    // magma berdenyut pelan (±11 fps saja agar hemat baterai)
+    if (lavaMat && quality !== "low") { const tt = now / 1000; lavaMat.emissiveIntensity = 0.85 + 0.2 * Math.sin(tt * 1.25) + 0.07 * Math.sin(tt * 3.9 + 1); sig += "lv" + Math.floor(now / 90); }
     if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = objSig !== lastObjSig || forceShadow;
     const draw = recMode || sig !== lastSig || forceShadow;
     if (draw) { if (composer) composer.render(); else renderer.render(scene, camera); lastSig = sig; }

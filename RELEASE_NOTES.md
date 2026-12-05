@@ -1,6 +1,7 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- 🌋 **Kain Lava dibuat ulang** — sekarang berupa kerak batuan vulkanik dengan retakan magma yang menyala dan berdenyut pelan, bukan sekadar garis. Bola tetap mudah terlihat.
 - 👥 **Teman** — cari pemain lewat nickname dan tambahkan sebagai teman, walau belum pernah bertanding. Lihat siapa yang online atau sedang bermain, lalu tekan *Ajak* untuk langsung main bersama tanpa bertukar kode.
 - 🪙 **Koin & toko** — koin didapat dari menang, trick shot, Tantangan Harian, pencapaian, naik level, dan **hadiah login harian** (7 hari beruntun, hari ke-7 dapat 500 koin). Pemain lama langsung mendapat koin awal sesuai progresnya.
 - 🔥 **19 stik**, 17 di antaranya bisa dibeli: Inferno (api), Petir (listrik), Galaksi, Pelangi, Naga, Phantom (asap gaib), Sakura (kelopak bunga), Kerajaan, Es, dan lainnya. Stik Epik & Legendaris punya efek animasi dan ledakan cahaya saat menyodok.

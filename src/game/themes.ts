@@ -97,7 +97,7 @@ export function clothPalette(c: Cloth) {
     bed: f(11, 4),
     cush: [f(37), f(28), f(20), f(11)] as [string, string, string, string],
     swatch: c.pattern === "galaxy" ? `radial-gradient(circle at 30% 30%, #ff7ad955, transparent 45%), radial-gradient(circle at 70% 70%, #6fb6ff55, transparent 45%), linear-gradient(135deg, ${f(30)}, ${f(10)})`
-      : c.pattern === "lava" ? `linear-gradient(120deg, transparent 40%, #ff5a1f 46%, transparent 52%), linear-gradient(40deg, transparent 55%, #ff8a1f 60%, transparent 64%), linear-gradient(135deg, ${f(22)}, ${f(8)})`
+      : c.pattern === "lava" ? `radial-gradient(circle at 28% 38%, transparent 26%, #ffb14a 28%, #ff5a1f 30%, transparent 33%), radial-gradient(circle at 76% 64%, transparent 24%, #ff8a1f 26%, transparent 30%), radial-gradient(circle at 62% 12%, transparent 22%, #ff5a1f 24%, transparent 27%), linear-gradient(135deg, #2c1c15, #0b0706)`
       : c.pattern === "camo" ? `radial-gradient(circle at 25% 30%, #3a4a22 18%, transparent 19%), radial-gradient(circle at 70% 60%, #7b8550 20%, transparent 21%), radial-gradient(circle at 40% 80%, #2b3418 15%, transparent 16%), linear-gradient(135deg, ${f(36)}, ${f(22)})`
       : c.pattern === "royal" ? `radial-gradient(circle, #d4af37 12%, transparent 14%), linear-gradient(135deg, ${f(36)}, ${f(18)})`
       : c.pattern === "ocean" ? `repeating-radial-gradient(circle at 30% 40%, rgba(255,255,255,.12) 0 3px, transparent 3px 9px), linear-gradient(135deg, ${f(40)}, ${f(22)})`
