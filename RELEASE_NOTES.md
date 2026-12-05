@@ -1,6 +1,13 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- 🪪 **Profil pemain** — menu baru **Profil** di samping:
+  - **Foto profil** dari galeri, lengkap dengan pengatur posisi dan zoom, atau pilih **avatar bola** (1–15) bila tidak ingin memasang foto.
+  - **Bio** (120 karakter, kata kasar otomatis disensor), **negara** dengan bendera, dan **mode favorit**.
+  - **Kartu profil** otomatis berisi level, tier & rating, kemenangan vs pemain dan vs komputer, jumlah game, akurasi, pencapaian, rentetan terbaik, stik yang dipakai, dan sejak kapan bermain. Bingkai foto berwarna sesuai tier.
+  - **Foto tampil di panel pemain** saat bertanding online (juga untuk penonton) dan di daftar teman.
+  - **Ketuk nama atau foto** pemain di layar permainan, daftar teman, hasil pencarian, atau papan peringkat untuk membuka profilnya, lalu langsung tambah teman, ajak main, blokir, atau laporkan (ada alasan baru *Foto tidak pantas*). Profil yang banyak dilaporkan otomatis disembunyikan foto dan bionya.
+  - Mengetuk panel lawan komputer menampilkan tingkat kesulitan dan stiknya.
 - ↻ **Tombol Ulang** di menu saat bermain, urutannya Menyerah · Ulang · Lanjutkan. Ulang memulai permainan yang sama dari awal tanpa mencatat hasil. Menyerah (atau Akhiri) dan Ulang kini meminta konfirmasi dulu supaya tidak terpencet tanpa sengaja. Di mode online tombol Ulang tidak muncul.
 - 🏅 **Papan kemenangan terbanyak** (sepanjang masa) di menu Peringkat global, dengan tab **Lawan pemain** (Main cepat & room online) dan **Lawan komputer** yang bisa dipilih per tingkat: Semua, Mudah, Sedang, Susah, dan Legenda (lawan karier tingkat tertinggi). Kemenangan di mode apa pun ikut dihitung, termasuk turnamen dan karier. Mode 2 pemain di 1 HP tidak dihitung.
 - ✋ **Bar tenaga tidak lagi memicu kamera** — sambil menahan bidikan di meja dengan satu jari, kamu bisa menarik bar tenaga (atau spin dan angkat stik) dengan jari lain tanpa kamera berubah ke mode Bebas. Kamera hanya ikut bergerak bila dua jari menyentuh area meja.

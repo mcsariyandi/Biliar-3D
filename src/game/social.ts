@@ -18,6 +18,13 @@ export type Person = { u: string; n: string };
 export type Presence = { s: "on" | "play" | "off"; m?: string; t: number; r?: number };
 export type Invite = { u: string; n: string; code: string; mode: string; t: number };
 export type RankEntry = { u: string; n: string; r: number; w: number; l: number; t: number };
+/** profil publik pemain (dibaca pemain lain) */
+export type PubProfile = {
+  u: string; n: string; av: string; bio: string; cc: string; fm: string; cue: string;
+  lv: number; r: number; rk: number; w: { pvp: number; c0: number; c1: number; c2: number; c3: number };
+  g: number; acc: number; ach: number; best: number; since: number; t: number;
+};
+const AV_MAX = 24000; // batas ukuran foto (data URL) supaya pesan tetap ringan
 
 const LS = { friends: "biliar3d.friends", out: "biliar3d.outreq", blocked: "biliar3d.blocked" };
 const load = (k: string): Person[] => {
@@ -50,11 +57,13 @@ export class Social {
   onInvite: ((inv: Invite) => void) | null = null;
   onInviteReply: ((p: Person, ok: boolean, busy: boolean) => void) | null = null;
   onFriendAdded: ((p: Person) => void) | null = null;
+  profiles = new Map<string, PubProfile>();
+  private profWait = new Map<string, ((p: PubProfile | null) => void)[]>();
 
   start(name: string) {
     this.name = name;
     if (this.conns.length) { this.publishPres(); return; }
-    const topics = [`${S}/inbox/${this.me}`, `${S}/req/${this.me}/+`, ...this.friends.map((f) => `${S}/pres/${f.u}`)];
+    const topics = [`${S}/inbox/${this.me}`, `${S}/req/${this.me}/+`, ...this.friends.map((f) => `${S}/pres/${f.u}`), ...this.friends.map((f) => `${S}/prof/${f.u}`)];
     this.conns = brokerList().map((url) => new MqttWs(url, [...topics], (t, p) => this.recv(t, p), () => this.onConn()));
     this.timer = window.setInterval(() => this.publishPres(), PRES_EVERY);
     document.addEventListener("visibilitychange", this.onVis);
@@ -99,7 +108,7 @@ export class Social {
   pubRetained(topic: string, body: unknown) { if (!this.pub(topic, body, true)) this.pendingOut.push({ topic, body }); }
   addFriendLocal(p: Person) {
     if (!p.u || p.u === this.me) return;
-    if (!this.isFriend(p.u)) { this.friends = [...this.friends, p]; store(LS.friends, this.friends); this.conns.forEach((c) => c.sub([`${S}/pres/${p.u}`])); this.onFriendAdded?.(p); }
+    if (!this.isFriend(p.u)) { this.friends = [...this.friends, p]; store(LS.friends, this.friends); this.conns.forEach((c) => c.sub([`${S}/pres/${p.u}`, `${S}/prof/${p.u}`])); this.onFriendAdded?.(p); }
     this.outReq = this.outReq.filter((x) => x.u !== p.u); store(LS.out, this.outReq);
     this.inReq = this.inReq.filter((x) => x.u !== p.u);
     this.emit();
@@ -142,6 +151,46 @@ export class Social {
     this.block(p);
   }
 
+  /* ---- profil ---- */
+  publishProfile(p: Omit<PubProfile, "u" | "t">) {
+    const body = { ...p, t: Date.now() };
+    if (body.av && body.av.length > AV_MAX) body.av = "";
+    this.profiles.set(this.me, { ...body, u: this.me });
+    this.pubRetained(`${S}/prof/${this.me}`, body);
+    this.emit();
+  }
+  /** ambil profil pemain (dari cache, atau berlangganan topiknya); null bila tidak ada / offline */
+  getProfile(u: string, ms = 3500): Promise<PubProfile | null> {
+    u = cleanU(u);
+    if (!u) return Promise.resolve(null);
+    const have = this.profiles.get(u);
+    if (have && Date.now() - (have as any)._got < 120000) return Promise.resolve(have);
+    return new Promise((res) => {
+      const list = this.profWait.get(u) || []; list.push(res); this.profWait.set(u, list);
+      this.conns.forEach((c) => c.sub([`${S}/prof/${u}`]));
+      window.setTimeout(() => { const l = this.profWait.get(u); if (l && l.includes(res)) { this.profWait.set(u, l.filter((f) => f !== res)); res(this.profiles.get(u) || null); } }, ms);
+    });
+  }
+  private gotProfile(u: string, raw: string) {
+    let p: PubProfile | null = null;
+    if (raw) try {
+      const o = JSON.parse(raw), num = (v: unknown, mx = 1e7) => { const x = Number(v); return Number.isFinite(x) && x >= 0 && x < mx ? x : 0; };
+      const av = typeof o.av === "string" && o.av.length <= AV_MAX && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(o.av) || /^ball:\d{1,2}$/.test(o.av)) ? o.av : "";
+      const w = o.w && typeof o.w === "object" ? o.w : {};
+      p = {
+        u, n: cleanN(o.n) || "?", av, bio: String(o.bio || "").replace(/[\u0000-\u001f]/g, " ").slice(0, 140), cc: String(o.cc || "").replace(/[^A-Z]/g, "").slice(0, 2),
+        fm: String(o.fm || "").replace(/[^a-z0-9]/g, "").slice(0, 12), cue: String(o.cue || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 20),
+        lv: num(o.lv, 1000), r: num(o.r, 5000), rk: num(o.rk, 1e6), w: { pvp: num(w.pvp), c0: num(w.c0), c1: num(w.c1), c2: num(w.c2), c3: num(w.c3) },
+        g: num(o.g), acc: Math.min(100, num(o.acc, 101)), ach: num(o.ach, 100), best: num(o.best, 100), since: num(o.since, 1e14), t: num(o.t, 1e14),
+      };
+      (p as any)._got = Date.now();
+      this.profiles.set(u, p);
+    } catch { /* abaikan */ }
+    const l = this.profWait.get(u);
+    if (l && p) { this.profWait.delete(u); l.forEach((f) => f(p)); }
+    this.emit();
+  }
+
   /* ---- papan kemenangan terbanyak ---- */
   publishWins(w: Record<string, number>) {
     if (!this.name) return;
@@ -154,6 +203,7 @@ export class Social {
 
   private recv(topic: string, raw: string) {
     const parts = topic.split("/");
+    if (parts[2] === "prof") { this.gotProfile(cleanU(parts[3]), raw); return; }
     if (parts[2] === "pres") {
       const u = parts[3];
       if (!raw) { this.pres.delete(u); this.emit(); return; }

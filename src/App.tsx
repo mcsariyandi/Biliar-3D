@@ -11,8 +11,9 @@ import { cuePreviewUrl } from "./game/render3d";
 import { clothPreviewUrl } from "./game/cloths";
 import { Link, Matchmaker, Spectator, watchLive, NET_VERSION, claimNick, nickKey, cleanCode, newRoomCode, postDaily, fetchDaily, myDeviceId, type Role, type DailyEntry, type LiveMatch } from "./game/net";
 import { cleanChat, CHAT_MAX, QUICK_CHAT, ChatCrypto } from "./game/chat";
+import { loadMe, saveMe, publishMe, avatarSrc, cropPhoto, flagOf, countryName, guessCountry, COUNTRIES, type MyProfile } from "./game/profile";
 import { addHighlight, listHighlights, getHighlight, removeHighlight, type HlMeta } from "./game/highlights";
-import { social, searchPlayers, postRank, fetchRanks, fetchWins, reportCount, seasonId, REPORT_HIDE, type Person, type Invite, type RankEntry, type WinsEntry } from "./game/social";
+import { social, searchPlayers, postRank, fetchRanks, fetchWins, reportCount, seasonId, REPORT_HIDE, type Person, type Invite, type RankEntry, type WinsEntry, type PubProfile } from "./game/social";
 import {
   ActionButton,
   BallIcon,
@@ -42,7 +43,7 @@ import {
 
 type Engine = ReturnType<typeof createEngine>;
 type StartOpts = { vs?: "cpu" | "two"; level?: number; oppName?: string; oppSkill?: number; daily?: boolean; custom?: any; layout?: any; career?: any; race?: number };
-type Tab = "home" | "stats" | "custom" | "settings" | "help";
+type Tab = "home" | "profile" | "stats" | "custom" | "settings" | "help";
 type Opp = "cpu" | "two" | "online";
 type Online = {
   role: Role | "spectator"; code: string; mode: string; status: "lobby" | "playing" | "full" | "badver";
@@ -378,6 +379,7 @@ export default function App() {
         onState: setSt,
         onNetSave: (st) => saveSessionRef.current(st),
         onHighlight: (h) => hlRef.current(h),
+        onPanelTap: (i) => panelTapRef.current(i),
       },
       settingsRef.current
     );
@@ -390,6 +392,7 @@ export default function App() {
   }, []);
   const onOverRef = useRef<(info: OverInfo) => void>(() => {});
   onOverRef.current = (info: any) => {
+    window.setTimeout(() => { const nm = (settingsRef.current.name || "").trim(); if (nm) publishMe(nm, settingsRef.current.cue); }, 2500); // statistik terbaru ke profil publik
           setActive(false);
           // tantangan harian: simpan rekor & kirim ke papan skor online
           if (info.mode === "trick" && info.kind === "daily" && info.won) {
@@ -527,7 +530,7 @@ export default function App() {
     setOnline((x) => x && { ...x, gid });
     e.audio();
     e.newGame(o.mode, { net: { link, me: 0, names, first, cues } } as any);
-    link.send("start", { mode: o.mode, names, first, gid, gameNo: gameNo.current, snap: e.netSnapshot(), v: NET_VERSION, cues, k: cryptoRef.current?.pub });
+    link.send("start", { mode: o.mode, names, first, gid, gameNo: gameNo.current, snap: e.netSnapshot(), v: NET_VERSION, cues, k: cryptoRef.current?.pub, us: [myDeviceId(), link.peerU || ""] });
     lastStart.current = { m: o.mode, o: {} };
     enterGame();
     pubLive();
@@ -675,7 +678,7 @@ export default function App() {
         let m: any = null; try { m = JSON.parse(raw); } catch { /* abaikan */ }
         if (m && typeof m.i === "string") { specSeen.current.set(m.i.slice(0, 16), Date.now()); countViewers(); }
         if (m?.s) return; // penonton ini sudah tersinkron, hanya kabar "masih menonton"
-        link.send("specsync", { gid: oo.gid, mode: oo.mode, names: namesRef.current, first: firstRef.current, st: e.netSyncState(), v: NET_VERSION, cues: cuesOut() }, false);
+        link.send("specsync", { gid: oo.gid, mode: oo.mode, names: namesRef.current, first: firstRef.current, st: e.netSyncState(), v: NET_VERSION, cues: cuesOut(), us: [myDeviceId(), link.peerU || ""] }, false);
       },
       onStatus: (st) => {
         const was = onlineRef.current?.peer;
@@ -725,6 +728,7 @@ export default function App() {
     namesRef.current = d.names || [];
     const dummy = { send() { /* penonton tidak mengirim apa pun */ }, close() { /* - */ } };
     const cues = Array.isArray(d.cues) ? d.cues.slice(0, 2).map(cleanCue) : [];
+    specUids.current = Array.isArray(d.us) ? d.us.slice(0, 2).map((x: unknown) => String(x || "").replace(/[^a-z0-9]/gi, "").slice(0, 16)) : [];
     e.audio();
     e.newGame(d.mode, { net: { link: dummy, me: -1, names: d.names, first: d.first || 0, cues, snap: st ? { b: st.b } : d.snap } } as any);
     if (st) e.netApplySync(st);
@@ -1006,7 +1010,10 @@ export default function App() {
     social.setName(nm.slice(0, 14));
     const w = store.profile.wins;
     if (w.pvp + w.c0 + w.c1 + w.c2 + w.c3 > 0) social.publishWins(w); // juga memperbarui nama di papan bila nickname berganti
+    publishMe(nm, settingsRef.current.cue);
   }, [settings.name, needNick]);
+  // stik berganti → profil publik ikut (ditunda sebentar)
+  useEffect(() => { const tm = window.setTimeout(() => { const nm = (settingsRef.current.name || "").trim(); if (nm && !needNick) publishMe(nm, settings.cue); }, 1500); return () => clearTimeout(tm); }, [settings.cue]);
   useEffect(() => { store.onWins(() => social.publishWins(store.profile.wins)); return () => store.onWins(null); }, []);
   // musim peringkat bulanan
   useEffect(() => {
@@ -1114,6 +1121,7 @@ export default function App() {
 
   const tabs: { value: Tab; label: string }[] = [
     { value: "home", label: t("tabPlay") },
+    { value: "profile", label: t("tabProfile") },
     { value: "stats", label: t("tabStats") },
     { value: "custom", label: t("tabCustom") },
     { value: "settings", label: t("tabSettings") },
@@ -1640,6 +1648,16 @@ export default function App() {
     );
   })();
 
+  const TIER_RING: Record<string, string> = { bronze: "#c98a4b", silver: "#c7d0d8", gold: "#e8c35a", platinum: "#7fe0d6", diamond: "#8ab8ff" };
+  const avatarEl = (av: string, name: string, size: number, ring?: string, hide?: boolean) => {
+    const src = hide ? "" : avatarSrc(av);
+    return (
+      <span className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-[radial-gradient(circle_at_35%_30%,#4a4128,#1d190f)] font-display font-semibold text-gold-hi"
+        style={{ width: size, height: size, boxShadow: `0 0 0 ${size > 40 ? 2.5 : 1.5}px ${ring || "rgba(255,255,255,.18)"}`, fontSize: size * 0.44 }}>
+        {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : (name || "?").trim().charAt(0).toUpperCase()}
+      </span>
+    );
+  };
   /* ---------------- Panel teman & papan peringkat ---------------- */
   const TIER_ICON: Record<string, string> = { bronze: "🥉", silver: "🥈", gold: "🥇", platinum: "💠", diamond: "💎" };
   const [frQ, setFrQ] = useState("");
@@ -1678,7 +1696,10 @@ export default function App() {
                 : !frRes!.length ? <p className="text-[12px] text-mute">{t("frNone")}</p>
                 : frRes!.map((p) => (
                   <div key={p.u} className="flex items-center gap-2 rounded-xl bg-white/[.04] px-2.5 py-1.5">
-                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ivory">{p.n}</span>
+                    <button className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" onClick={click(() => openProfile(p.u, p.n))}>
+                      {avatarEl(social.profiles.get(p.u)?.av || "", p.n, 26)}
+                      <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ivory underline-offset-2 hover:underline">{p.n}</span>
+                    </button>
                     {social.isFriend(p.u) ? <span className="text-[11.5px] font-semibold text-[#3ddc84]">✓ {t("frIsFriend")}</span>
                       : social.isBlocked(p.u) ? <span className="text-[11.5px] text-[#f3b3ad]">🚫 {t("frBlockedTag")}</span>
                       : social.outReq.some((x) => x.u === p.u) ? <span className="text-[11.5px] text-mute">⏳ {t("frPending")}</span>
@@ -1692,7 +1713,10 @@ export default function App() {
               <div className="text-[11px] font-semibold uppercase tracking-wider text-gold">{t("frRequests")} · {social.inReq.length}</div>
               {social.inReq.map((p) => (
                 <div key={p.u} className="flex items-center gap-2 rounded-xl bg-black/25 px-2.5 py-1.5">
-                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ivory">{p.n}</span>
+                  <button className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" onClick={click(() => openProfile(p.u, p.n))}>
+                    {avatarEl(social.profiles.get(p.u)?.av || "", p.n, 26)}
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ivory underline-offset-2 hover:underline">{p.n}</span>
+                  </button>
                   <button className={`${smallBtn} btn-gold`} onClick={click(() => social.accept(p))}>✓ {t("frAccept")}</button>
                   <button className={`${smallBtn} btn-ghost`} aria-label={t("frDecline")} onClick={click(() => social.decline(p))}>✕</button>
                 </div>
@@ -1707,11 +1731,16 @@ export default function App() {
                 return (
                   <div key={p.u} className="flex flex-col rounded-xl bg-white/[.04] px-2.5 py-1.5">
                     <div className="flex items-center gap-2">
-                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${st.dot}`} />
+                      <button className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" onClick={click(() => openProfile(p.u, p.n))}>
+                      <span className="relative shrink-0">
+                        {avatarEl(social.profiles.get(p.u)?.av || "", p.n, 32)}
+                        <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#121715] ${st.dot}`} />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13.5px] font-semibold text-ivory">{p.n}</div>
                         <div className="truncate text-[11px] text-mute">{st.txt}{social.online(p.u)?.r ? ` · ${TIER_ICON[store.tierOf(social.online(p.u)!.r)]} ${social.online(p.u)!.r}` : ""}</div>
                       </div>
+                      </button>
                       {st.on && !st.play && <button className={`${smallBtn} btn-gold`} onClick={click(() => sendInvite(p))}>🎱 {t("frInvite")}</button>}
                       <button className={`${smallBtn} btn-ghost`} aria-label="⋯" onClick={click(() => setFrMenu(frMenu === p.u ? "" : p.u))}>⋯</button>
                     </div>
@@ -1813,12 +1842,12 @@ export default function App() {
             {!ranks ? <p className="p-2 text-[12px] text-mute">{t("rkLoading")}</p>
               : !list.length ? <p className="p-2 text-[12px] text-mute">{ranks.server ? t("rkEmpty") : t("liveOffline")}</p>
               : list.slice(0, 100).map((r, i) => (
-                <div key={r.u} className={`flex items-center gap-2 rounded-xl px-2 py-1 ${r.u === me ? "bg-gold/[.15] ring-1 ring-gold/50" : i % 2 ? "bg-white/[.025]" : ""}`}>
+                <button key={r.u} onClick={click(() => openProfile(r.u, r.n))} className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-1 text-left hover:bg-white/[.06] ${r.u === me ? "bg-gold/[.15] ring-1 ring-gold/50" : i % 2 ? "bg-white/[.025]" : ""}`}>
                   <span className={`w-7 text-center font-display text-[13px] font-bold ${i < 3 ? "text-gold-hi" : "text-ivory/60"}`}>{i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
                   <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ivory">{r.n}</span>
                   <span className="text-[11px] text-mute">{r.w}–{r.l}</span>
                   <span className="w-[64px] text-right text-[12.5px] font-bold text-ivory">{TIER_ICON[store.tierOf(r.r)]} {r.r}</span>
-                </div>
+                </button>
               ))}
           </div>
           <p className="text-[10.5px] leading-snug text-mute">{t("rkNote", { a: store.SEASON_REWARD.bronze, b: store.SEASON_REWARD.diamond })}</p>
@@ -1844,11 +1873,11 @@ export default function App() {
                 {!winsLb ? <p className="p-2 text-[12px] text-mute">{t("rkLoading")}</p>
                   : !lst.length ? <p className="p-2 text-[12px] text-mute">{winsLb.server ? t("lbEmpty") : t("liveOffline")}</p>
                   : lst.slice(0, 100).map((r, i) => (
-                    <div key={r.u} className={`flex items-center gap-2 rounded-xl px-2 py-1 ${r.u === me ? "bg-gold/[.15] ring-1 ring-gold/50" : i % 2 ? "bg-white/[.025]" : ""}`}>
+                    <button key={r.u} onClick={click(() => openProfile(r.u, r.n))} className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-1 text-left hover:bg-white/[.06] ${r.u === me ? "bg-gold/[.15] ring-1 ring-gold/50" : i % 2 ? "bg-white/[.025]" : ""}`}>
                       <span className={`w-7 text-center font-display text-[13px] font-bold ${i < 3 ? "text-gold-hi" : "text-ivory/60"}`}>{i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
                       <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ivory">{r.n}</span>
                       <span className="text-right text-[12.5px] font-bold text-ivory">{t("lbWinsN", { n: val(r) })}</span>
-                    </div>
+                    </button>
                   ))}
               </div>
               <p className="shrink-0 text-[10px] leading-snug text-mute">{t("lbNote")}</p>
@@ -1932,6 +1961,267 @@ export default function App() {
     if (n) { setCoins(store.profile.coins); toast(`+${n} 🪙`, t("dailyGot", { n: store.profile.login.streak })); }
     setLoginOpen(false);
   };
+
+  /* ---------------- Profil pemain ---------------- */
+  const [me, setMe] = useState<MyProfile>(() => { const m = loadMe(); if (!m.cc) m.cc = guessCountry(); return m; });
+  const updMe = (p: Partial<MyProfile>) => {
+    const n = { ...me, ...p }; setMe(n); saveMe(n);
+    const nm = (settings.name || "").trim(); if (nm) publishMe(nm, settings.cue);
+  };
+  const [bioDraft, setBioDraft] = useState(me.bio);
+  const [ballPick, setBallPick] = useState(false);
+  const selfProfile = (): PubProfile => {
+    const p = store.profile, tt = p.totals;
+    return {
+      u: myDeviceId(), n: (settings.name || "?").slice(0, 14), av: me.av, bio: cleanChat(me.bio), cc: me.cc, fm: me.fm, cue: settings.cue,
+      lv: store.levelInfo().lv, r: p.rating, rk: p.ranked.w + p.ranked.l, w: { ...p.wins }, g: tt.games,
+      acc: tt.shots ? Math.round((tt.pots / tt.shots) * 100) : 0, ach: Object.keys(p.ach).length, best: tt.bestRun, since: me.since, t: Date.now(),
+    };
+  };
+  type ProfState = { u?: string; n: string; self?: boolean; cpu?: { diff: number; cue: string }; data?: PubProfile | null; loading?: boolean; hidden?: boolean };
+  const [prof, setProf] = useState<ProfState | null>(null);
+  const [profRep, setProfRep] = useState(false);
+  const openSelf = () => { setProfRep(false); setProf({ n: settings.name, self: true, data: selfProfile() }); };
+  const openProfile = (u: string, n: string) => {
+    if (!u) return;
+    if (u === myDeviceId()) { openSelf(); return; }
+    setProfRep(false);
+    setProf({ u, n, loading: true });
+    social.getProfile(u).then((d) => setProf((x) => (x && x.u === u ? { ...x, data: d, loading: false } : x)));
+    reportCount(u).then((c) => { if (c >= REPORT_HIDE) setProf((x) => (x && x.u === u ? { ...x, hidden: true } : x)); });
+  };
+  /** kartu profil (dipakai untuk diri sendiri & pemain lain) */
+  const profCard = (d: PubProfile, hidden = false) => {
+    const tier = store.tierOf(d.r), cpuW = d.w.c0 + d.w.c1 + d.w.c2 + d.w.c3;
+    const stat = (label: string, v: string | number) => (
+      <div className="rounded-xl bg-black/30 px-2 py-1.5 text-center">
+        <div className="font-display text-[16px] font-bold leading-tight text-ivory">{v}</div>
+        <div className="truncate text-[10px] text-mute">{label}</div>
+      </div>
+    );
+    return (
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-3">
+          {avatarEl(d.av, d.n, 70, TIER_RING[tier], hidden)}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 truncate font-display text-[19px] font-semibold text-ivory">
+              <span className="truncate">{d.n}</span>{d.cc && <span className="text-[17px]" title={countryName(d.cc, settings.lang)}>{flagOf(d.cc)}</span>}
+            </div>
+            <div className="text-[12px] font-semibold text-gold">{t("pfLv", { n: d.lv })} · {d.rk > 0 ? `${TIER_ICON[tier]} ${td("tier_" + tier)} ${d.r}` : t("pfUnranked")}</div>
+            {d.cc && <div className="truncate text-[11px] text-mute">{countryName(d.cc, settings.lang)}</div>}
+          </div>
+        </div>
+        {hidden ? <p className="rounded-xl bg-[#c0392b]/15 px-3 py-2 text-[11.5px] text-[#f3b3ad]">⚠️ {t("pfHidden")}</p>
+          : d.bio ? <p className="rounded-xl bg-white/[.04] px-3 py-2 text-[13px] italic leading-snug text-ivory/90 [overflow-wrap:anywhere]">“{d.bio}”</p> : null}
+        <div className="grid grid-cols-3 gap-1.5">
+          {stat(t("pfWinsP"), d.w.pvp)}{stat(t("pfWinsC"), cpuW)}{stat(t("pfGames"), d.g)}
+          {stat(t("pfAcc"), d.acc + "%")}{stat(t("pfAch"), `${d.ach}/${store.ACHIEVEMENTS.length}`)}{stat(t("pfBest"), d.best)}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+          {d.fm && <span className="rounded-full bg-gold/[.12] px-2.5 py-0.5 font-semibold text-gold-hi">❤️ {td("m_" + d.fm)}</span>}
+          {d.since > 0 && <span className="text-mute">{t("pfSince", { d: new Date(d.since).toLocaleDateString(settings.lang, { month: "long", year: "numeric" }) })}</span>}
+        </div>
+        {d.cue && (
+          <div className="flex items-center gap-2 rounded-xl bg-black/25 px-2.5 py-1.5">
+            <span className="shrink-0 text-[11px] text-mute">{t("pfCue")}</span>
+            <img alt="" src={cuePrev(d.cue)} className="h-[16px] min-w-0 flex-1 object-fill" />
+            <span className="shrink-0 text-[11.5px] font-semibold text-ivory">{td("cue_" + d.cue)}</span>
+          </div>
+        )}
+      </div>
+    );
+  };
+  const profModal = prof && (
+    <div className="fixed inset-0 z-[77] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={prof.n} onClick={() => setProf(null)}>
+      <div className="glass rise relative flex max-h-[94dvh] w-full max-w-[440px] flex-col gap-2 overflow-y-auto rounded-[22px] px-4 pb-3 pt-4" onClick={(e) => e.stopPropagation()}>
+        <button aria-label={"✕ " + prof.n} onClick={click(() => setProf(null))} className="btn-ghost absolute right-3 top-3 z-[1] cursor-pointer rounded-full px-2.5 py-1 text-[13px]">✕</button>
+        {prof.cpu ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-3">
+              <span className="grid h-[70px] w-[70px] place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#2c3531,#121715)] font-display text-[26px] font-semibold text-ivory/80 shadow-[0_0_0_2.5px_rgba(255,255,255,.18)]">AI</span>
+              <div className="min-w-0">
+                <div className="truncate font-display text-[19px] font-semibold text-ivory">{prof.n}</div>
+                <div className="text-[12px] font-semibold text-gold">🤖 {t("pfCpu")} · {t("pfCpuLv", { lv: prof.cpu.diff >= 3 ? td("skill3") : t((["easy", "medium", "hard"] as Key[])[Math.max(0, Math.min(2, Math.round(prof.cpu.diff)))]) })}</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl bg-black/25 px-2.5 py-1.5">
+              <span className="shrink-0 text-[11px] text-mute">{t("pfCue")}</span>
+              <img alt="" src={cuePrev(prof.cpu.cue)} className="h-[16px] min-w-0 flex-1 object-fill" />
+              <span className="shrink-0 text-[11.5px] font-semibold text-ivory">{td("cue_" + prof.cpu.cue)}</span>
+            </div>
+          </div>
+        ) : prof.loading ? <p className="py-6 text-center text-[12.5px] text-mute">{t("pfLoading")}</p>
+          : !prof.data ? <div className="flex items-center gap-3 py-2">{avatarEl("", prof.n, 56)}<div><div className="font-display text-[18px] font-semibold text-ivory">{prof.n}</div><p className="text-[11.5px] text-mute">{t("pfNotFound")}</p></div></div>
+          : profCard(prof.data, prof.hidden)}
+        {prof.self && <button className={`${pillGold} self-start`} onClick={click(() => { setProf(null); setView("profile"); setMenu(true); })}>✏️ {t("pfEdit")}</button>}
+        {!prof.self && !prof.cpu && prof.u && (() => {
+          const pp: Person = { u: prof.u, n: prof.data?.n || prof.n }, st2 = statusOf(pp.u);
+          return !profRep ? (
+            <div className="flex flex-wrap gap-1.5 border-t border-white/[.07] pt-2">
+              {social.isFriend(pp.u) ? <span className="self-center text-[12px] font-semibold text-[#3ddc84]">✓ {t("frIsFriend")}</span>
+                : social.outReq.some((x) => x.u === pp.u) ? <span className="self-center text-[12px] text-mute">⏳ {t("frPending")}</span>
+                : !social.isBlocked(pp.u) && <button className={`${smallBtn} btn-gold`} onClick={click(() => { social.request(pp); toast("👥 " + t("frReqSent", { name: pp.n })); })}>+ {t("frAdd")}</button>}
+              {social.isFriend(pp.u) && st2.on && !st2.play && !online && <button className={`${smallBtn} btn-gold`} onClick={click(() => { setProf(null); sendInvite(pp); })}>🎱 {t("frInvite")}</button>}
+              <span className="flex-1" />
+              {social.isBlocked(pp.u) ? <button className={`${smallBtn} btn-ghost`} onClick={click(() => social.unblock(pp.u))}>{t("blkUndo")}</button>
+                : <button className={`${smallBtn} bg-[#c0392b]/80 text-white`} onClick={click(() => { social.block(pp); toast("🚫 " + t("blkDone", { name: pp.n })); })}>🚫 {t("blkBtn")}</button>}
+              <button className={`${smallBtn} btn-ghost`} onClick={click(() => setProfRep(true))}>⚑ {t("repBtn")}</button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5 border-t border-white/[.07] pt-2">
+              {["photo", "name", "abuse", "cheat", "other"].map((w) => (
+                <button key={w} className={`${smallBtn} btn-ghost`} onClick={click(() => { social.report(pp, w); setProfRep(false); toast("⚑ " + t("repDone"), t("repDoneSub", { name: pp.n })); })}>{td("rep_" + w)}</button>
+              ))}
+              <button className="cursor-pointer px-1 text-[12px] text-mute" onClick={click(() => setProfRep(false))}>✕</button>
+            </div>
+          );
+        })()}
+      </div>
+    </div>
+  );
+  // panel pemain di HUD diketuk
+  const panelTapRef = useRef<(i: number) => void>(() => {});
+  const specUids = useRef<string[]>([]);
+  panelTapRef.current = (i) => {
+    const e = engineRef.current, info = e?.playerInfo(i);
+    if (!info) return;
+    const o = onlineRef.current;
+    if (o && o.role !== "spectator") { const mine = o.role === "host" ? 0 : 1; if (i === mine) openSelf(); else { const u = linkRef.current?.peerU || ""; if (u) openProfile(u, info.name); } return; }
+    if (o?.role === "spectator") { const u = specUids.current[i]; if (u) openProfile(u, info.name); return; }
+    if (info.cpu) { setProfRep(false); setProf({ n: info.name, cpu: { diff: info.diff, cue: info.cue } }); return; }
+    if (i === 0) openSelf();
+  };
+  // foto di panel HUD: milik sendiri & lawan online (penonton: kedua pemain)
+  const avImgs = useRef(new Map<string, HTMLImageElement>());
+  const imgFor = (av: string) => {
+    const src = avatarSrc(av); if (!src) return null;
+    let im = avImgs.current.get(src);
+    if (!im) { im = new Image(); im.src = src; avImgs.current.set(src, im); if (avImgs.current.size > 30) avImgs.current.delete(avImgs.current.keys().next().value!); }
+    return im;
+  };
+  useEffect(() => {
+    const e = engineRef.current;
+    if (!e || !active) return;
+    const o = online, mineSide = o ? (o.role === "spectator" ? -1 : o.role === "host" ? 0 : 1) : 0, other = mineSide === 1 ? 0 : 1;
+    if (mineSide >= 0) e.setAvatar(mineSide, imgFor(me.av), TIER_RING[store.tierOf()]);
+    if (o && o.role !== "spectator") {
+      e.setAvatar(other, null);
+      const u = linkRef.current?.peerU || "";
+      if (u && !peerReported) social.getProfile(u).then((d) => { if (d && linkRef.current?.peerU === u) e.setAvatar(other, imgFor(d.av), TIER_RING[store.tierOf(d.r)]); });
+    } else if (o?.role === "spectator") {
+      [0, 1].forEach((i) => { e.setAvatar(i, null); const u = specUids.current[i]; if (u) social.getProfile(u).then((d) => d && e.setAvatar(i, imgFor(d.av), TIER_RING[store.tierOf(d.r)])); });
+    } else e.setAvatar(1, null);
+  }, [active, st?.rules, online?.peer, online?.status, online?.role, me.av, peerReported]);
+
+  /* foto: pilih dari galeri → potong */
+  const [crop, setCrop] = useState<{ img: HTMLImageElement; zoom: number; px: number; py: number } | null>(null);
+  const cropDrag = useRef<{ x: number; y: number } | null>(null);
+  const onPickPhoto = (f: File | undefined) => {
+    if (!f || !f.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = () => setCrop({ img, zoom: 1, px: 0, py: 0 });
+    img.onerror = () => toast(t("pfPhotoErr"));
+    img.src = url;
+  };
+  const cropPreview = crop ? cropPhoto(crop.img, crop.zoom, crop.px, crop.py, 220) : "";
+  const cropModal = crop && (
+    <div className="fixed inset-0 z-[79] grid place-items-center bg-black/75 p-3" role="dialog" aria-modal="true" aria-label={t("pfCrop")}>
+      <div className="glass rise flex max-h-[96dvh] w-full max-w-[380px] flex-col items-center gap-2.5 overflow-y-auto rounded-[22px] px-4 pb-4 pt-4">
+        <div className="font-display text-[18px] font-semibold text-gold-hi">{t("pfCrop")}</div>
+        <div
+          className="relative h-[200px] w-[200px] shrink-0 cursor-grab touch-none overflow-hidden rounded-full shadow-[0_0_0_3px_rgba(215,180,106,.7)]"
+          onPointerDown={(e) => { cropDrag.current = { x: e.clientX, y: e.clientY }; (e.target as Element).setPointerCapture?.(e.pointerId); }}
+          onPointerMove={(e) => {
+            const d = cropDrag.current; if (!d || !crop) return;
+            const k = 2 / (200 * Math.max(0.15, 1 - 1 / crop.zoom + 0.15));
+            setCrop({ ...crop, px: Math.max(-1, Math.min(1, crop.px - (e.clientX - d.x) * k)), py: Math.max(-1, Math.min(1, crop.py - (e.clientY - d.y) * k)) });
+            cropDrag.current = { x: e.clientX, y: e.clientY };
+          }}
+          onPointerUp={() => { cropDrag.current = null; }}
+        >
+          <img src={cropPreview} alt="" draggable={false} className="h-full w-full select-none" />
+        </div>
+        <p className="text-center text-[11px] text-mute">{t("pfCropHint")}</p>
+        <label className="flex w-full items-center gap-2 text-[12px] text-ivory/80">
+          🔍 <input type="range" min={1} max={3} step={0.01} value={crop.zoom} onChange={(e) => setCrop({ ...crop, zoom: +e.target.value })} className="flex-1 accent-[#d7b46a]" />
+        </label>
+        <div className="flex w-full gap-2">
+          <ActionButton variant="ghost" onClick={click(() => setCrop(null))}>{t("cancel")}</ActionButton>
+          <ActionButton variant="gold" onClick={click(() => { updMe({ av: cropPhoto(crop.img, crop.zoom, crop.px, crop.py, 120) }); setCrop(null); toast("✅ " + t("pfSaved")); })}>{t("pfSave")}</ActionButton>
+        </div>
+      </div>
+    </div>
+  );
+  const FAV_MODES = ["8ball", "9ball", "snooker", "carom", "neon", "trick", "career", "tournament", "time"];
+  const profileView = (
+    <div className="grid gap-3 min-[680px]:grid-cols-[1.05fr_1fr]">
+      <div className="flex flex-col gap-3">
+        <div>
+          <FieldLabel>{t("pfPhotoL")}</FieldLabel>
+          <div className="flex items-center gap-3">
+            {avatarEl(me.av, settings.name, 64, TIER_RING[store.tierOf()])}
+            <div className="flex flex-wrap gap-1.5">
+              <label className={`${pillGold} cursor-pointer`}>
+                📷 {t("pfPhoto")}
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => { onPickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+              <button className={pillGhost} onClick={click(() => setBallPick((v) => !v))}>🎱 {t("pfBall")}</button>
+              {me.av && <button className={pillGhost} onClick={click(() => updMe({ av: "" }))}>{t("pfRemove")}</button>}
+            </div>
+          </div>
+          {ballPick && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {Array.from({ length: 15 }, (_, i) => i + 1).map((n) => (
+                <button key={n} aria-label={"Avatar " + n} onClick={click(() => { updMe({ av: "ball:" + n }); setBallPick(false); })}
+                  className={`cursor-pointer rounded-full transition active:scale-90 ${me.av === "ball:" + n ? "ring-2 ring-gold" : ""}`}>
+                  <img src={avatarSrc("ball:" + n)} alt="" className="h-9 w-9 rounded-full" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div>
+          <FieldLabel>{t("onName")}</FieldLabel>
+          <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); saveName(); }}>
+            <input className={`${inputCls} min-w-0 flex-1 !py-1.5 !text-[14px]`} value={nameDraft} maxLength={14} placeholder={t("onNamePh")} onChange={(e) => { setNameDraft(e.target.value); setNameMsg(""); }} />
+            {nameDraft.trim() !== settings.name.trim() && (
+              <button type="submit" disabled={!nickOk(nameDraft) || nickBusy} className={`${pillGold} !h-auto disabled:opacity-40`}>{nickBusy ? "…" : t("nickSave")}</button>
+            )}
+          </form>
+          <p className={`mt-1 text-[10.5px] ${nameMsg === "taken" || nameMsg === "offline" || !nickOk(nameDraft) ? "text-[#f3b3ad]" : nameMsg === "saved" ? "text-[#8fd9b0]" : "text-mute"}`}>
+            {!nickOk(nameDraft) ? t("nickShort") : nickBusy ? t("nickChecking") : nameMsg === "taken" ? t("nickTaken") : nameMsg === "offline" ? t("nickOffline") : nameMsg === "saved" ? t("nickSaved") : t("nickHint")}
+          </p>
+        </div>
+        <div>
+          <FieldLabel>{t("pfBio")} <span className="ml-1 normal-case tracking-normal text-mute">{bioDraft.length}/120</span></FieldLabel>
+          <textarea className={`${inputCls} min-h-[64px] resize-none !text-[13.5px]`} maxLength={120} value={bioDraft} placeholder={t("pfBioPh")} onChange={(e) => setBioDraft(e.target.value.replace(/\n/g, " "))} />
+          {bioDraft !== me.bio && <button className={`${pillGold} mt-1.5`} onClick={click(() => { const b = cleanChat(bioDraft).slice(0, 120); setBioDraft(b); updMe({ bio: b }); toast("✅ " + t("pfSaved")); })}>{t("pfSave")}</button>}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <FieldLabel>{t("pfCountry")}</FieldLabel>
+            <select className={`${inputCls} !py-1.5 !text-[13.5px]`} value={me.cc} onChange={(e) => updMe({ cc: e.target.value })}>
+              <option value="">{t("pfNone")}</option>
+              {[...COUNTRIES].sort((a, b) => countryName(a, settings.lang).localeCompare(countryName(b, settings.lang), settings.lang)).map((c) => <option key={c} value={c}>{flagOf(c)} {countryName(c, settings.lang)}</option>)}
+            </select>
+          </div>
+          <div>
+            <FieldLabel>{t("pfFav")}</FieldLabel>
+            <select className={`${inputCls} !py-1.5 !text-[13.5px]`} value={me.fm} onChange={(e) => updMe({ fm: e.target.value })}>
+              <option value="">{t("pfNone")}</option>
+              {FAV_MODES.map((m) => <option key={m} value={m}>{td("m_" + m)}</option>)}
+            </select>
+          </div>
+        </div>
+        <p className="text-[10.5px] leading-snug text-mute">🌐 {t("pfPublic")}</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <FieldLabel>{t("pfPreview")}</FieldLabel>
+        <div className="rounded-2xl border border-white/[.08] bg-black/25 p-3">{profCard(selfProfile())}</div>
+        <p className="text-[10.5px] leading-snug text-mute">👆 {t("pfTapHint")}</p>
+      </div>
+    </div>
+  );
 
   const customView = (
     <div className="flex flex-col gap-3">
@@ -2155,7 +2445,7 @@ export default function App() {
   );
 
   const body: Record<View, ReactElement> = {
-    home: homeView, trick: trickView, tour: tourView, career: careerView, stats: statsView, custom: customView, settings: settingsView, help: helpView,
+    home: homeView, profile: profileView, trick: trickView, tour: tourView, career: careerView, stats: statsView, custom: customView, settings: settingsView, help: helpView,
   };
 
   backRef.current = () => {
@@ -2168,6 +2458,8 @@ export default function App() {
     if (rec) { stopRec(); return true; }
     if (mm) { stopSearch(); return true; }
     if (emoOpen) { setEmoOpen(false); return true; }
+    if (crop) { setCrop(null); return true; }
+    if (prof) { setProf(null); return true; }
     if (confirmAct) { setConfirmAct(null); return true; }
     if (chatOpen) { setChatOpen(false); return true; }
     if (friendsOpen) { setFriendsOpen(false); return true; }
@@ -2471,7 +2763,7 @@ export default function App() {
                     onClick={click(() => setView(o.value))}
                     className={`flex w-[58px] shrink-0 cursor-pointer touch-manipulation flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[9.5px] font-semibold leading-tight transition duration-200 ${on ? "bg-gold/[.14] text-gold-hi" : "text-ivory/55 hover:text-ivory"}`}
                   >
-                    <NavIcon id={o.value} className="text-[19px]" />
+                    {o.value === "profile" && avatarSrc(me.av) ? <img src={avatarSrc(me.av)} alt="" className={`h-[21px] w-[21px] rounded-full object-cover ${on ? "ring-1 ring-gold" : "opacity-80"}`} /> : <NavIcon id={o.value} className="text-[19px]" />}
                     <span className="line-clamp-2 w-full hyphens-auto break-words text-center [overflow-wrap:anywhere]">{o.label}</span>
                   </button>
                 );
@@ -2757,6 +3049,8 @@ export default function App() {
       )}
 
       {friendsModal}
+      {profModal}
+      {cropModal}
       {rankModal}
       {invite && !needNick && (
         <div className="fixed inset-0 z-[78] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={t("invTitle")}>

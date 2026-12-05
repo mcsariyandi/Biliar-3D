@@ -26,7 +26,7 @@ export type UiState = {
   canReplay: boolean; replaying: boolean; paused: boolean; speed: number; ridx: number; rcount: number; rprog: number;
   cam: CamMode; tilt: number; yaw: number; zoom: number;
 };
-export type Hooks = { onOver: (info: OverInfo) => void; onState?: (s: UiState) => void; onNetSave?: (st: any) => void; onHighlight?: (h: { rec: any; kind: string; n: number; mode: string; rules: string }) => void };
+export type Hooks = { onOver: (info: OverInfo) => void; onState?: (s: UiState) => void; onNetSave?: (st: any) => void; onPanelTap?: (i: number) => void; onHighlight?: (h: { rec: any; kind: string; n: number; mode: string; rules: string }) => void };
 export type StartOpts = { vs?: "cpu" | "two"; level?: number; oppName?: string; oppSkill?: number; net?: any; daily?: boolean; custom?: any; layout?: any; career?: any; race?: number };
 
 export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Settings) {
@@ -1367,7 +1367,12 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     }
     return o;
   }
+  /** foto profil per sisi pemain (HTMLImageElement) + warna bingkai tier; diatur dari App */
+  const avatars = [null, null], avFrame = ["", ""];
+  let avVer = 0;
+  const panelRects = [null, null];
   function panel(i, x, y, w, h) {
+    panelRects[i] = { x, y, w, h };
     const o = panelInfo(i), a = acc(), solo = rules === "trick" || rules === "time" || rules === "practice" || rules === "editor";
     glass(x, y, w, h, 14, o.active, neon ? a : GOLD);
     const fs = Math.max(11, Math.min(15, L.hudH * 0.26));
@@ -1380,8 +1385,15 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       ctx.beginPath(); ctx.arc(acx, acy, ar, 0, TAU); ctx.fillStyle = ag; ctx.fill();
       ctx.lineWidth = 1.2; ctx.strokeStyle = o.active ? a : "rgba(255,255,255,.16)"; ctx.stroke();
       const p = players[i], ini = p.cpu && !p.name ? "AI" : (pname(p) || "?").trim().charAt(0).toUpperCase();
-      ctx.fillStyle = o.active ? GOLD_HI : "rgba(243,239,230,.75)"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.font = `600 ${ar * (ini.length > 1 ? 0.78 : 1.05)}px ${SERIF}`; ctx.fillText(ini, acx, acy + 1);
+      const im = avatars[i];
+      if (im && im.complete && im.naturalWidth) {
+        ctx.save(); ctx.beginPath(); ctx.arc(acx, acy, ar - 0.6, 0, TAU); ctx.clip();
+        ctx.drawImage(im, acx - ar, acy - ar, ar * 2, ar * 2); ctx.restore();
+        ctx.beginPath(); ctx.arc(acx, acy, ar, 0, TAU); ctx.lineWidth = 1.6; ctx.strokeStyle = o.active ? a : avFrame[i] || "rgba(255,255,255,.3)"; ctx.stroke();
+      } else {
+        ctx.fillStyle = o.active ? GOLD_HI : "rgba(243,239,230,.75)"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = `600 ${ar * (ini.length > 1 ? 0.78 : 1.05)}px ${SERIF}`; ctx.fillText(ini, acx, acy + 1);
+      }
       tx = acx + ar + 9;
       if (o.active) { // penanda giliran: titik emas
         ctx.beginPath(); ctx.arc(acx + ar * 0.72, acy - ar * 0.72, 3.4, 0, TAU); ctx.fillStyle = neon ? nA() : "#e8c87a"; ctx.fill();
@@ -1482,7 +1494,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     let mask = 0; for (let i = 1; i < NB; i++) if (balls[i] && balls[i].in) mask += 2 ** i;
     return JSON.stringify([
       n, rp ? [rp.speed, Math.floor(performance.now() / 130)] : 0, players.length ? [panelInfo(0), panelInfo(1)] : 0, mask, state, cur, ballInHand, gameActive, rules, neon, settings.lang,
-      q(power, 400), q(spinX, 200), q(spinY, 200), q(elev, 100), L.cw, L.ch, dpr, neon ? nA() + nB() : "", players.map((p) => p.cpu), peerOk,
+      q(power, 400), q(spinX, 200), q(spinY, 200), q(elev, 100), L.cw, L.ch, dpr, neon ? nA() + nB() : "", players.map((p) => p.cpu), peerOk, avVer,
       // posisi panel ikut menentukan cache: berubah saat HP diputar 180° (notch pindah sisi)
       Math.round(L.sl.x), Math.round(L.sl.y), Math.round(L.sp.cx), Math.round(L.sp.cy), Math.round(L.ox), Math.round(L.oy),
     ]);
@@ -1649,6 +1661,13 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
   cv.addEventListener("pointerdown", (e) => {
     e.preventDefault(); sfx.init();
     if (menuOpen) return;
+    // ketuk panel pemain di HUD → buka profil
+    if (hooks.onPanelTap && allP.size === 0 && players.length && !(rules === "trick" || rules === "time" || rules === "practice" || rules === "editor")) {
+      for (let i = 0; i < 2; i++) {
+        const r = panelRects[i];
+        if (r && e.clientX >= r.x && e.clientX <= r.x + r.w && e.clientY >= r.y && e.clientY <= r.y + r.h) { try { hooks.onPanelTap(i); } catch (_) { /* abaikan */ } return; }
+      }
+    }
     const ctl = e.pointerType === "mouse" && e.button !== 0 ? null : ctlZone(e.clientX, e.clientY);
     if (!ctl) allP.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (e.pointerType === "mouse" && (e.button === 1 || e.button === 2)) {
@@ -1840,6 +1859,13 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       if (old.gfx !== s.gfx) R3.setQuality(s.gfx || "high");
     },
     getTrick: () => trick,
+    /** foto profil di panel HUD (null = inisial) */
+    setAvatar(side: number, img: HTMLImageElement | null, frame = "") {
+      if (side !== 0 && side !== 1) return;
+      avatars[side] = img; avFrame[side] = frame; avVer++;
+      if (img && !img.complete) img.onload = () => { avVer++; };
+    },
+    playerInfo: (i: number) => (players[i] ? { name: pname(players[i]), cpu: !!players[i].cpu, remote: !!players[i].remote, cue: cueIds[i] || settings.cue, diff: cpuDiff, net: net ? net.me : null } : null),
     /** putar rekaman sorotan (membuka meja mode yang sama) */
     playHighlight(r: any, onEnd?: () => void) {
       if (!r || !r.frames || !r.frames.length) return false;

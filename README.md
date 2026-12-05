@@ -29,6 +29,7 @@ atau duel online melawan teman maupun pemain acak.
 - **Peringkat** — Main cepat memakai rating: naik dari Perunggu, Perak, Emas, Platinum, sampai Berlian. Lawan dicari yang rating-nya mirip.
 - **Papan peringkat global per musim** — musim berganti tiap bulan. Di akhir musim kamu mendapat hadiah koin sesuai tier tertinggi, lalu rating ditarik mendekati 1000.
 - **Kemenangan terbanyak** — papan sepanjang masa dengan kategori lawan pemain dan lawan komputer (per tingkat: Mudah, Sedang, Susah, Legenda). Menang di mode apa pun ikut dihitung.
+- **Profil pemain** — foto profil (atau avatar bola), bio, negara, dan mode favorit. Kartu profil menampilkan level, rating, kemenangan, akurasi, pencapaian, dan stik. Ketuk nama atau foto pemain di mana saja untuk melihat profilnya.
 - **Mode penonton** — pilih dari daftar pertandingan yang sedang berlangsung (nickname kedua pemain, mode, dan jumlah penonton), atau masukkan kode room teman. Chat hanya antara kedua pemain (penonton tidak bisa membacanya), dan pemain melihat berapa orang yang sedang menonton. Tidak mau ditonton orang asing? Matikan *Tampilkan pertandinganku di daftar tonton*.
 - **Rekor** menang–kalah terhadap setiap lawan.
 
