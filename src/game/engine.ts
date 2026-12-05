@@ -669,10 +669,22 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     b.x = q.x; b.y = q.y; b.vx = b.vy = 0; b.in = true; b.d = true;
   }
   /** pukulan keren (bola masuk banyak, pantulan, kombinasi, lompat, massé) → simpan sebagai sorotan */
+  let hlRec = null;
   function checkHighlight(r, foul) {
     if (!r || !hooks.onHighlight || !shot || shot.local === false || foul || shot.scratch || (net && net.me < 0) || rules === "editor" || rules === "practice") return;
     const obj = shot.potted.filter((n) => n !== 0);
     if (!obj.length || (shot.breakShot && obj.length < 3)) return; // break biasa bukan sorotan
+    // hanya pukulan yang sah & menguntungkan: tidak memasukkan bola lawan / bola terlarang
+    if (rules === "8ball") {
+      const g = shot.preGroup;
+      if (obj.includes(8) && !(g && shot.preRem === 0)) return;           // bola 8 masuk sebelum waktunya
+      const mine = obj.filter((n) => n !== 8);
+      if (g) { if (mine.some((n) => groupOf(n) !== g)) return; }          // ikut memasukkan bola lawan
+      else if (new Set(mine.map(groupOf)).size > 1) return;              // meja terbuka: penuh & belang tercampur
+    } else if (rules === "trick" && trick) {
+      const cond = trick.lv.cond || {};
+      if ((cond.avoid || []).some((n) => obj.includes(n))) return;        // bola terlarang ikut masuk
+    }
     let kind = null;
     if (obj.length >= 3) kind = "multi";
     else if (shot.jump) kind = "jump";
@@ -692,7 +704,8 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       else if (shot.first === null) foul8 = "foulNoHit";
       else if (!legalFirstShot(shot.first)) foul8 = rules === "8ball" && shot.preGroup && shot.preRem === 0 ? "foulEightFirst" : "foulWrongFirst";
     }
-    if (lastRec && lastRec.frames.length > 2) checkHighlight(lastRec, foul8);
+    if (lastRec && lastRec.frames.length > 2 && rules !== "snooker") checkHighlight(lastRec, foul8);
+    hlRec = rules === "snooker" ? lastRec : null; // snooker: foul baru diketahui di resolveSnooker
     // statistik permanen (foul snooker dihitung di resolveSnooker)
     if (rules !== "snooker") {
       visit = obj.length ? visit + obj.length : visit;
@@ -865,6 +878,8 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
   function resolveSnooker() {
     const me = players[cur], opp = players[1 - cur];
     const res = SN.evaluate(sn.on, { first: shot.first, potted: shot.potted }, shot.redsBefore);
+    if (hlRec && hlRec.frames.length > 2) checkHighlight(hlRec, res.foul);
+    hlRec = null;
     me.score += res.pts; sn.brk += res.pts; sn.high[cur] = Math.max(sn.high[cur], sn.brk);
     if (res.foul) opp.score += res.foulPts;
     for (const id of res.respot) respotColour(id);
@@ -1928,6 +1943,13 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     debug: {
       Sfx, R3,
       speed(k: number) { dbgSpeed = k; },
+      hl(o: any) { // uji aturan sorotan: kembalikan jenis sorotan atau null
+        const sv = { shot, rules, trick }, H = hooks.onHighlight; let got = null;
+        shot = { local: true, scratch: false, cush: new Set(o.cush || []), first: o.first ?? null, potted: o.potted, breakShot: !!o.brk, preGroup: o.g || null, preRem: o.rem ?? 7, jump: !!o.jump, masse: !!o.masse };
+        rules = o.rules || "8ball"; hooks.onHighlight = (h) => { got = h.kind; };
+        try { checkHighlight({ frames: [1, 2, 3] }, o.foul || null); } finally { shot = sv.shot; rules = sv.rules; trick = sv.trick; hooks.onHighlight = H; }
+        return got;
+      },
       cam(o: any) { camMode = "free"; Object.assign(camT, o); Object.assign(cam, o); camTouch(); },
       cpuBoth() { players[0].cpu = true; if (state === "aim") { state = "cpuThink"; thinkT = 0; } },
       set(o: any) { if (o.elev != null) elev = o.elev; if (o.spinX != null) spinX = o.spinX; if (o.spinY != null) spinY = o.spinY; if (o.aim != null) aim = o.aim; if (o.turnT != null) turnT = o.turnT; if (o.cx != null) { balls[0].x = o.cx; balls[0].y = o.cy; } if (o.power != null) power = o.power; },

@@ -1,6 +1,7 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- 🎬 **Sorotan lebih selektif** — hanya pukulan sah yang menguntungkan yang disimpan. Memasukkan bola lawan, mencampur bola penuh dan belang (termasuk saat meja masih terbuka), bola 8 yang masuk sebelum waktunya, bola terlarang di Trick Shot, dan foul di Snooker tidak lagi masuk sorotan.
 - 🪪 **Profil pemain** — menu baru **Profil** di samping:
   - **Foto profil** dari galeri, lengkap dengan pengatur posisi dan zoom, atau pilih **avatar bola** (1–15) bila tidak ingin memasang foto.
   - **Bio** (120 karakter, kata kasar otomatis disensor), **negara** dengan bendera, dan **mode favorit**.
