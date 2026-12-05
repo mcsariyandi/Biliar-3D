@@ -6,14 +6,14 @@ import * as SN from "./snooker";
 import { LEVELS, maxShots, starsFor, dailyLevel, dailyKey } from "./levels";
 import { stepPhysics as simStep, allStopped as simStopped } from "./physics";
 import * as store from "./store";
-import { clothById, woodById, cueById } from "./themes";
+import { clothById, woodById, cueById, ballSetById, CUES } from "./themes";
 import { createRenderer3D } from "./render3d";
 
 export type CamMode = "top" | "tilt" | "cue" | "free";
 export type Settings = {
   name?: string;
   guide: boolean; sound: boolean; diff: number; lang: Lang;
-  cloth: string; wood: string; cue: string; cam: CamMode; autoReplay: boolean; neonA?: string; neonB?: string; gfx?: "high" | "med" | "low";
+  cloth: string; wood: string; cue: string; balls?: string; cam: CamMode; autoReplay: boolean; neonA?: string; neonB?: string; gfx?: "high" | "med" | "low";
   sfxVol?: number; crowdOn?: boolean; crowdVol?: number; musicOn?: boolean; musicVol?: number; musicSrc?: string; venue?: string;
 };
 export type OverInfo = {
@@ -26,7 +26,7 @@ export type UiState = {
   canReplay: boolean; replaying: boolean; paused: boolean; speed: number; ridx: number; rcount: number; rprog: number;
   cam: CamMode; tilt: number; yaw: number; zoom: number;
 };
-export type Hooks = { onOver: (info: OverInfo) => void; onState?: (s: UiState) => void; onNetSave?: (st: any) => void };
+export type Hooks = { onOver: (info: OverInfo) => void; onState?: (s: UiState) => void; onNetSave?: (st: any) => void; onHighlight?: (h: { rec: any; kind: string; n: number; mode: string; rules: string }) => void };
 export type StartOpts = { vs?: "cpu" | "two"; level?: number; oppName?: string; oppSkill?: number; net?: any; daily?: boolean; custom?: any; layout?: any; career?: any; race?: number };
 
 export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Settings) {
@@ -114,12 +114,13 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
   function buildTable() {
     const cl = clothById(settings.cloth);
     R3.setTable({
-      rules, neon, cloth: { h: cl.h, s: cl.s }, woodStops: woodById(settings.wood).stops, neonA: nA(), neonB: nB(),
+      rules, neon, cloth: { h: cl.h, s: cl.s, l: cl.l, pattern: cl.pattern }, woodStops: woodById(settings.wood).stops, neonA: nA(), neonB: nB(),
       pockets: POCKETS, R, headX: HEAD_X, footX: FOOT_X, snl: SNL, colourIds: SN.COLOUR_IDS,
       venue: (career && career.venue) || settings.venue || "classic",
     });
-    R3.setBalls(rules, R, rules === "snooker" ? NB : rules === "carom" ? 3 : 16, neon);
-    R3.setCue(neon ? neonCue() : cueById(settings.cue), neon, R);
+    R3.setBalls(rules, R, rules === "snooker" ? NB : rules === "carom" ? 3 : 16, neon, undefined, neon ? undefined : ballSetById(settings.balls).cols);
+    // stik per pemain: null = stik pilihan pemain di HP ini
+    R3.setCues(neon ? [neonCue(), neonCue()] : [0, 1].map((i) => cueById(cueIds[i] || settings.cue)), neon, R);
   }
 
   /* ---- Ikon bola untuk HUD ---- */
@@ -129,7 +130,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     if (rules === "carom") return { col: n === 1 ? [242, 200, 40] : n === 2 ? [205, 30, 40] : [245, 245, 238], stripe: false, num: 0 };
     if (n === 0) return { col: [245, 245, 238], stripe: false, num: 0 };
     if (rules === "snooker") return { col: n <= 15 ? SCOL[1] : SCOL[n], stripe: false, num: 0 };
-    return { col: COL[n > 8 ? n - 8 : n], stripe: n > 8, num: n };
+    return { col: neon ? COL[n > 8 ? n - 8 : n] : ballSetById(settings.balls).cols[(n > 8 ? n - 8 : n) - 1], stripe: n > 8, num: n };
   }
   function makeSprite(n, k) {
     const size = Math.ceil((2 * R + 4) * k);
@@ -172,6 +173,15 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
 
   /* ====== State game ====== */
   let rules = "8ball", mode = "8ball", neon = false, vsCpu = true, cpuDiff = 1;
+  /** stik tiap pemain (id; null = pakai stik pilihan di HP ini) */
+  let cueIds: (string | null)[] = [null, null];
+  /** komputer memilih stiknya sendiri: makin sulit lawannya, makin langka stiknya; tidak sama dengan stik pemain */
+  function pickCpuCue(mine: string, diff: number) {
+    const want = diff >= 2 ? ["epic", "legendary"] : diff >= 1 ? ["rare", "epic"] : [undefined, "common", "rare"];
+    let pool = CUES.filter((c) => c.id !== mine && want.includes(c.rarity as any));
+    if (!pool.length) pool = CUES.filter((c) => c.id !== mine);
+    return pool[(Math.random() * pool.length) | 0].id;
+  }
   let spinX = 0, spinY = 0, fx = [], balls = [], sinking = [], players = [], cur = 0, state = "menu", aim = 0, power = 0;
   let ballInHand = false, breakShot = true, shot = null, notice = null;
   let menuOpen = true, overOpen = false, gameActive = false, lastMode = "8ball", lastOpts = {};
@@ -305,6 +315,8 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     net = opts.net || null; netQ = []; remoteShot = false; netAimT = null; netLastSent = ""; peerOk = true;
     vsCpu = !solo && !net && (m === "tournament" || opts.vs !== "two");
     cpuDiff = opts.oppSkill != null ? opts.oppSkill : settings.diff;
+    cueIds = net ? [0, 1].map((i) => (i === net.me ? null : (net.cues && net.cues[i]) || "classic"))
+      : vsCpu ? [null, opts.cpuCue || pickCpuCue(settings.cue, cpuDiff)] : [null, null];
     setGeometry();
     sn = { on: "red", brk: 0, high: [0, 0], sudden: false };
     if (rules === "trick") {
@@ -381,7 +393,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
   function recStart(pw) {
     const c = balls[0];
     // posisi & arah stik saat menyodok: dipakai untuk menampilkan ayunan stik di awal replay
-    rec = { frames: [], times: [], ev: [], t: 0, aim, mode, rules, swap: caromSwap, cue: c ? { x: c.x, y: c.y, aim, pw, sx: spinX, sy: spinY, el: elev } : null };
+    rec = { frames: [], times: [], ev: [], t: 0, aim, mode, rules, swap: caromSwap, cue: c ? { x: c.x, y: c.y, aim, pw, sx: spinX, sy: spinY, el: elev, side: cur } : null };
     recFrame(0); recEv("s", pw);
   }
   /** Replay dimulai sebelum sodokan (waktu negatif) agar ayunan stik ikut terlihat. */
@@ -395,7 +407,8 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     if (t < -0.25) { const e = clamp((t + CUE_PRE) / (CUE_PRE - 0.25), 0, 1); pull = 6 + (back - 6) * (1 - Math.pow(1 - e, 3)); }
     else if (t < 0) { const e = clamp((t + 0.25) / 0.25, 0, 1); pull = back * (1 - e * e); }
     else pull = -t * 160; // sedikit ikut maju setelah menyentuh bola
-    return { x: q.x, y: q.y, aim: q.aim, pull, spinX: q.sx, spinY: q.sy, elev: q.el };
+    if (t >= 0 && !rp.burst) { rp.burst = true; R3.cueBurst(q.x, q.y, q.side || 0); }
+    return { x: q.x, y: q.y, aim: q.aim, pull, spinX: q.sx, spinY: q.sy, elev: q.el, side: q.side || 0 };
   }
   function recEnd() {
     if (!rec) return;
@@ -462,6 +475,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     const local = !net || localTurn();
     if (net && local) net.link.send("shot", { k: ++netShotK, a: aim, pw, sx: spinX, sy: spinY, el: elev, cx: c.x, cy: c.y, ver: netVer });
     remoteShot = !!net && !local;
+    R3.cueBurst(c.x, c.y, cur);
     const v = shotSpeed(pw), se = Math.sin(elev);
     const vh = v * (1 - 0.35 * se); // stik terangkat: sebagian tenaga menekan bola ke kain
     c.vx = Math.cos(aim) * vh; c.vy = Math.sin(aim) * vh;
@@ -654,7 +668,22 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     const b = balls[id], q = SN.findRespot(id, balls, SNL, W, H, R);
     b.x = q.x; b.y = q.y; b.vx = b.vy = 0; b.in = true; b.d = true;
   }
+  /** pukulan keren (bola masuk banyak, pantulan, kombinasi, lompat, massé) → simpan sebagai sorotan */
+  function checkHighlight(r, foul) {
+    if (!r || !hooks.onHighlight || !shot || shot.local === false || foul || shot.scratch || (net && net.me < 0) || rules === "editor" || rules === "practice") return;
+    const obj = shot.potted.filter((n) => n !== 0);
+    if (!obj.length || (shot.breakShot && obj.length < 3)) return; // break biasa bukan sorotan
+    let kind = null;
+    if (obj.length >= 3) kind = "multi";
+    else if (shot.jump) kind = "jump";
+    else if (shot.masse) kind = "masse";
+    else if (obj.some((b) => shot.cush.has(b))) kind = "bank";
+    else if (shot.first != null && shot.first !== 0 && !obj.includes(shot.first) && rules !== "snooker") kind = "combo";
+    else if (obj.length >= 2) kind = "multi";
+    if (kind) try { hooks.onHighlight({ rec: r, kind, n: obj.length, mode, rules }); } catch (e) { /* abaikan */ }
+  }
   function resolveShot() {
+    const lastRec = rec;
     recEnd();
     const obj = shot.potted.filter((n) => n !== 0);
     let foul8 = null;
@@ -663,6 +692,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       else if (shot.first === null) foul8 = "foulNoHit";
       else if (!legalFirstShot(shot.first)) foul8 = rules === "8ball" && shot.preGroup && shot.preRem === 0 ? "foulEightFirst" : "foulWrongFirst";
     }
+    if (lastRec && lastRec.frames.length > 2) checkHighlight(lastRec, foul8);
     // statistik permanen (foul snooker dihitung di resolveSnooker)
     if (rules !== "snooker") {
       visit = obj.length ? visit + obj.length : visit;
@@ -1563,7 +1593,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     const cueOn = !rp && gameActive && showCueStates[state] && c0 && c0.in;
     R3.render({
       time: now, balls: view, sinking,
-      cue: cueOn ? { x: c0.x, y: c0.y, aim, pull: power * 80, spinX, spinY, elev } : rp ? replayCue() : null,
+      cue: cueOn ? { x: c0.x, y: c0.y, aim, pull: power * 80, spinX, spinY, elev, side: cur } : rp ? replayCue() : null,
       guide: (humanAim || (state === "netAim" && settings.guide)) && settings.guide && c0 && c0.in ? guideData() : null,
       bih: (humanAim || state === "netAim") && ballInHand && c0 && c0.in
         ? { x: c0.x, y: c0.y, pulse: 1 + 0.08 * Math.sin(now / 180), col: acc(), d: rules === "snooker" ? { x: SNL.baulkX, y: H / 2, r: SNL.dR } : null } : null,
@@ -1783,16 +1813,33 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       notify(true);
     },
     setSettings(s: Settings) {
-      const old = { cloth: settings.cloth, wood: settings.wood, na: settings.neonA, nb: settings.neonB, cue: settings.cue, gfx: settings.gfx, venue: settings.venue, crowd: settings.crowdOn };
+      const old = { cloth: settings.cloth, wood: settings.wood, na: settings.neonA, nb: settings.neonB, cue: settings.cue, gfx: settings.gfx, venue: settings.venue, crowd: settings.crowdOn, balls: settings.balls };
       Object.assign(settings, s);
       applyVol();
       if (!net && players[0] && !players[0].cpu) players[0].name = myNick();
       if (!s.sound) sfx.roll(0);
       if (old.cloth !== s.cloth || old.wood !== s.wood || old.na !== s.neonA || old.nb !== s.neonB || old.venue !== s.venue) { buildTable(); }
       else if (old.cue !== s.cue) buildTable();
+      else if (old.balls !== s.balls) buildAll();
       if (old.gfx !== s.gfx) R3.setQuality(s.gfx || "high");
     },
     getTrick: () => trick,
+    /** putar rekaman sorotan (membuka meja mode yang sama) */
+    playHighlight(r: any, onEnd?: () => void) {
+      if (!r || !r.frames || !r.frames.length) return false;
+      const m = ["8ball", "9ball", "snooker", "carom"].includes(r.rules) ? r.rules : "practice";
+      newGame(m, { vs: "two" });
+      if (r.frames[0].length !== NB * STRIDE) return false;
+      replays = [r]; menuOpen = false;
+      return startReplay(0, onEnd || null);
+    },
+    /** stik pemain lain berubah (online) */
+    setPlayerCue(side: number, id: string) {
+      if (side !== 0 && side !== 1 || !net || side === net.me) return;
+      if (cueIds[side] === id) return;
+      cueIds[side] = id; buildTable();
+    },
+    cueOf: (side: number) => cueIds[side] || settings.cue,
     /* editor level */
     editorAdd() {
       if (rules !== "editor") return false;
@@ -1839,6 +1886,7 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     debug: {
       Sfx, R3,
       speed(k: number) { dbgSpeed = k; },
+      cam(o: any) { camMode = "free"; Object.assign(camT, o); Object.assign(cam, o); camTouch(); },
       cpuBoth() { players[0].cpu = true; if (state === "aim") { state = "cpuThink"; thinkT = 0; } },
       set(o: any) { if (o.elev != null) elev = o.elev; if (o.spinX != null) spinX = o.spinX; if (o.spinY != null) spinY = o.spinY; if (o.aim != null) aim = o.aim; if (o.turnT != null) turnT = o.turnT; if (o.cx != null) { balls[0].x = o.cx; balls[0].y = o.cy; } if (o.power != null) power = o.power; },
       maxZ: () => Math.max(0, ...Array.from(balls, (b) => (b ? b.z || 0 : 0))),

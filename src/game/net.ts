@@ -8,7 +8,7 @@ const BROKERS = [
   "wss://test.mosquitto.org:8081/mqtt",
 ];
 const TOPIC = "biliar3d/v12";
-export const NET_VERSION = 1;
+export const NET_VERSION = 2; // v13.17: stik per pemain, chat terenkripsi
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export function newRoomCode() {
@@ -18,7 +18,7 @@ export function newRoomCode() {
 }
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/[IO01]/g, (c) => ({ I: "J", O: "Q", "0": "Q", "1": "J" } as Record<string, string>)[c]).slice(0, 4);
 
-function brokerList(): string[] {
+export function brokerList(): string[] {
   try {
     const q = new URLSearchParams(location.search).get("broker");
     if (q) return q.split(",");
@@ -32,7 +32,7 @@ function encLen(n: number) { const o: number[] = []; do { let b = n % 128; n = M
 function str(s: string) { const b = te.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
 function packet(type: number, body: number[] | Uint8Array) { const b = Array.from(body); return new Uint8Array([type, ...encLen(b.length), ...b]); }
 
-class MqttWs {
+export class MqttWs {
   ws: WebSocket | null = null;
   ready = false;
   dead = false;
@@ -83,6 +83,16 @@ class MqttWs {
       const tl = (body[0] << 8) | body[1], topic = td.decode(body.slice(2, 2 + tl));
       this.onMsg(topic, td.decode(body.slice(2 + tl)));
     }
+  }
+  /** tambah langganan saat berjalan (juga dipakai ulang saat menyambung lagi) */
+  sub(topics: string[]) {
+    const add = topics.filter((t) => !this.subs.includes(t));
+    if (!add.length) return;
+    this.subs.push(...add);
+    if (!this.ready || !this.ws) return;
+    const b: number[] = [this.pid >> 8, this.pid & 255]; this.pid++;
+    for (const t of add) b.push(...str(t), 0);
+    try { this.ws.send(packet(0x82, b)); } catch { /* abaikan */ }
   }
   publish(topic: string, payload: string, retain = false) {
     if (!this.ready || !this.ws) return false;
@@ -222,15 +232,18 @@ export class Link {
 }
 
 /* ---------- Matchmaking: cari lawan acak yang sedang mencari di mode yang sama ---------- */
-export type MatchInfo = { role: Role; code: string; oppName: string; oppRating: number };
-type MmMsg = { t: "seek" | "offer" | "accept"; i: string; v: number; to?: string; code?: string; name?: string; r?: number };
+export type MatchInfo = { role: Role; code: string; oppName: string; oppRating: number; oppU?: string };
+type MmMsg = { t: "seek" | "offer" | "accept"; i: string; v: number; to?: string; code?: string; name?: string; r?: number; u?: string };
 
 export class Matchmaker {
   id = Math.random().toString(36).slice(2, 10);
   conns: MqttWs[];
   topic: string;
   timer = 0;
-  seekers = new Map<string, { t: number; name: string; r: number }>();
+  seekers = new Map<string, { t: number; name: string; r: number; u: string }>();
+  /** pemain yang kita blokir tidak akan dipasangkan (id perangkat) */
+  blocked = new Set<string>();
+  me = deviceId();
   t0 = Date.now();
   tried = new Map<string, number>();
   pending: { to: string; code: string; t: number } | null = null;
@@ -241,7 +254,7 @@ export class Matchmaker {
     this.timer = window.setInterval(() => this.tick(), 1100);
   }
   private pub(o: Partial<MmMsg>) {
-    const s = JSON.stringify({ ...o, i: this.id, v: NET_VERSION, name: this.name, r: this.rating });
+    const s = JSON.stringify({ ...o, i: this.id, v: NET_VERSION, name: this.name, r: this.rating, u: this.me });
     for (const c of this.conns) c.publish(this.topic, s);
   }
   private count() { this.ev.onCount?.(this.seekers.size, this.conns.some((c) => c.ready)); }
@@ -255,7 +268,7 @@ export class Matchmaker {
       // pasangan ditentukan id: id lebih kecil menawarkan room (jadi host), id lebih besar menerima (tamu)
       // peringkat: utamakan lawan dengan rating dekat; jendela melebar seiring lama mencari
       const win = 150 + ((now - this.t0) / 1000) * 15;
-      const cand = [...this.seekers.entries()].filter(([k, v]) => k > this.id && now - (this.tried.get(k) || 0) > 10000 && Math.abs(v.r - this.rating) <= win)
+      const cand = [...this.seekers.entries()].filter(([k, v]) => k > this.id && !this.blocked.has(v.u) && v.u !== this.me && now - (this.tried.get(k) || 0) > 10000 && Math.abs(v.r - this.rating) <= win)
         .sort((a, b) => Math.abs(a[1].r - this.rating) - Math.abs(b[1].r - this.rating))[0];
       if (cand) {
         this.pending = { to: cand[0], code: newRoomCode(), t: now };
@@ -269,14 +282,15 @@ export class Matchmaker {
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || m.i === this.id || this.done || m.v !== NET_VERSION) return;
     const nm = String(m.name || "").slice(0, 14);
-    const rr = Number(m.r) || 1000;
-    if (m.t === "seek") { this.seekers.set(m.i, { t: Date.now(), name: nm, r: rr }); this.count(); }
+    const rr = Number(m.r) || 1000, uu = String(m.u || "");
+    if (uu && this.blocked.has(uu)) return; // diblokir: abaikan seluruhnya
+    if (m.t === "seek") { this.seekers.set(m.i, { t: Date.now(), name: nm, r: rr, u: uu }); this.count(); }
     else if (m.t === "offer" && m.to === this.id && m.code) {
       const code = m.code, to = m.i;
       for (let k = 0; k < 3; k++) window.setTimeout(() => this.pub({ t: "accept", to, code }), k * 350);
-      this.finish({ role: "guest", code, oppName: nm, oppRating: rr });
+      this.finish({ role: "guest", code, oppName: nm, oppRating: rr, oppU: uu });
     } else if (m.t === "accept" && m.to === this.id && this.pending && m.code === this.pending.code) {
-      this.finish({ role: "host", code: m.code, oppName: nm, oppRating: rr });
+      this.finish({ role: "host", code: m.code, oppName: nm, oppRating: rr, oppU: uu });
     }
   }
   private finish(r: MatchInfo) {

@@ -259,17 +259,18 @@ export function Tile({
 
 /* ---------- Pilihan kustomisasi (swatch) ---------- */
 export function Swatch({
-  label, bg, on, onClick, wide, locked,
-}: { label: string; bg: string; on: boolean; onClick: () => void; wide?: boolean; locked?: string }) {
+  label, bg, on, onClick, wide, locked, rarity, tag, dim,
+}: { label: string; bg: string; on: boolean; onClick: () => void; wide?: boolean; locked?: string; rarity?: string; tag?: string; dim?: boolean }) {
   return (
     <button
       role="radio"
       aria-checked={on}
       onClick={onClick}
+      style={rarity ? { boxShadow: `inset 0 -2px 0 ${rarity}` } : undefined}
       className={cn(
-        "flex cursor-pointer touch-manipulation flex-col items-center gap-1.5 rounded-2xl border p-1.5 text-[11px] font-medium transition duration-200 focus-visible:outline-2 focus-visible:outline-gold",
+        "relative flex cursor-pointer touch-manipulation flex-col items-center gap-1.5 rounded-2xl border p-1.5 text-[11px] font-medium transition duration-200 focus-visible:outline-2 focus-visible:outline-gold",
         wide ? "w-[96px]" : "w-[68px]",
-        locked ? "opacity-45 grayscale-[.6]" : "",
+        locked || dim ? "opacity-60" : "",
         on ? "border-gold/80 bg-gold/[.1] text-gold-hi shadow-[0_0_0_1px_rgba(215,180,106,.25)]" : "border-white/[.08] bg-white/[.03] text-ivory/70 hover:border-white/20"
       )}
     >
@@ -277,7 +278,8 @@ export function Swatch({
         className={cn("block w-full shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_2px_6px_rgba(0,0,0,.4)]", wide ? "h-3 rounded-full" : "h-8 rounded-xl")}
         style={{ background: bg }}
       />
-      <span className="w-full truncate text-center">{locked ? "🔒 " + locked : label}</span>
+      <span className="w-full truncate text-center">{locked ? locked : label}</span>
+      {tag && <span className="pointer-events-none absolute -right-1 -top-1.5 rounded-full bg-black/80 px-1 text-[10px] leading-[16px]">{tag}</span>}
     </button>
   );
 }

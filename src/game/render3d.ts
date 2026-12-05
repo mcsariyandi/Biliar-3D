@@ -94,11 +94,12 @@ function radialTex(stops, size = 128) {
 /* ---------- gaya bola (sama dengan engine) ---------- */
 const COL = [null, [244, 194, 13], [31, 79, 216], [216, 38, 47], [107, 47, 166], [242, 122, 15], [27, 138, 61], [122, 29, 29], [21, 21, 21]];
 const SCOL = { 1: [196, 24, 32], 16: [246, 206, 40], 17: [22, 122, 62], 18: [128, 72, 32], 19: [28, 80, 205], 20: [240, 130, 165], 21: [26, 26, 28] };
+let BCOL = COL;
 export function ballStyle(n, rules) {
   if (rules === "carom") return { col: n === 1 ? [242, 200, 40] : n === 2 ? [205, 30, 40] : [246, 244, 236], stripe: false, num: 0, plainCue: true };
   if (n === 0) return { col: [246, 244, 236], stripe: false, num: 0 };
   if (rules === "snooker") return { col: n <= 15 ? SCOL[1] : SCOL[n], stripe: false, num: 0 };
-  return { col: COL[n > 8 ? n - 8 : n], stripe: n > 8, num: n };
+  return { col: BCOL[n > 8 ? n - 8 : n], stripe: n > 8, num: n };
 }
 const DOTS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const numMasks = {};
@@ -155,8 +156,93 @@ function ballTexture(n, rules) {
 }
 
 /* ---------- stik ---------- */
+const GLOW_PAT = { stars: 1, flames: 1, lightning: 1, waves: 1, hex: 1, rainbow: 1, nebula: 1 };
+const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+/** Motif stik pada zona [fa,fb] (fraksi panjang). ctxs: [albedo, emissive|null]. Horizontal = keliling (dibungkus). */
+function cuePattern(ctxs, skin, Y, Wc, fa, fb, zi) {
+  const pat = skin.pattern, col = skin.patCol || skin.accent || "#ffffff", r = rng(hashStr(skin.id) + zi * 977);
+  const y0 = Y(fb), y1 = Y(fa), hh = y1 - y0;
+  const glow = !!GLOW_PAT[pat];
+  for (let ci = 0; ci < ctxs.length; ci++) {
+    const x = ctxs[ci]; if (!x || (ci === 1 && !glow)) continue;
+    const em = ci === 1, rr = rng(hashStr(skin.id) + zi * 977); // urutan acak sama di kedua kanvas
+    x.save(); x.beginPath(); x.rect(0, y0, Wc, hh); x.clip();
+    for (const ox of [-Wc, 0, Wc]) {
+      x.save(); x.translate(ox, 0);
+      const R2 = rng(hashStr(skin.id) + zi * 977 + 5);
+      if (pat === "stars") {
+        for (let i = 0; i < hh / 9; i++) { const u = R2() * Wc, v = y0 + R2() * hh, s0 = 0.5 + R2() * 1.4; x.fillStyle = em ? "#fff" : col; x.globalAlpha = 0.5 + R2() * 0.5; x.beginPath(); x.arc(u, v, s0, 0, TAU); x.fill(); }
+      } else if (pat === "flames") {
+        for (let k = 0; k < 6; k++) {
+          const u = ((k + 0.5) / 6) * Wc + (R2() - 0.5) * 4, base = y1, tip = y0 + R2() * hh * 0.45, w = Wc / 6 * (0.7 + R2() * 0.5);
+          const g = x.createLinearGradient(0, base, 0, tip);
+          g.addColorStop(0, em ? "#ffffff" : "#ffe27a"); g.addColorStop(0.35, em ? "rgba(255,255,255,.85)" : col); g.addColorStop(1, em ? "rgba(255,255,255,0)" : "rgba(255,60,10,0)");
+          x.fillStyle = g; x.beginPath(); x.moveTo(u - w / 2, base);
+          x.bezierCurveTo(u - w * 0.7, base - (base - tip) * 0.45, u + w * 0.25, base - (base - tip) * 0.6, u + (R2() - 0.5) * 6, tip);
+          x.bezierCurveTo(u - w * 0.1, base - (base - tip) * 0.55, u + w * 0.7, base - (base - tip) * 0.4, u + w / 2, base); x.fill();
+        }
+      } else if (pat === "camo") {
+        const cols = [col, "rgba(20,24,12,.85)", "rgba(150,140,95,.7)"];
+        for (let i = 0; i < hh / 5; i++) { x.fillStyle = cols[i % 3]; x.beginPath(); x.ellipse(R2() * Wc, y0 + R2() * hh, 3 + R2() * 7, 5 + R2() * 14, R2() * 3, 0, TAU); x.fill(); }
+      } else if (pat === "lightning") {
+        x.strokeStyle = em ? "#fff" : col; x.lineWidth = em ? 2.2 : 1.6; x.lineJoin = "round";
+        if (!em) { x.shadowColor = col; x.shadowBlur = 4; }
+        for (let k = 0; k < 4; k++) {
+          let u = ((k + 0.3 + R2() * 0.4) / 4) * Wc, v = y1; x.beginPath(); x.moveTo(u, v);
+          while (v > y0) { v -= 8 + R2() * 18; u += (R2() - 0.5) * 16; x.lineTo(u, v); }
+          x.stroke();
+        }
+      } else if (pat === "scales") {
+        const sw = 10.67, sh = 9;
+        x.strokeStyle = col; x.lineWidth = 1.1;
+        for (let row = 0, v = y1; v > y0 - sh; v -= sh, row++) for (let u = (row % 2) * sw / 2; u < Wc + sw; u += sw) {
+          x.fillStyle = `rgba(0,0,0,${0.12 + R2() * 0.12})`; x.beginPath(); x.arc(u, v, sw / 2, Math.PI, 0); x.fill(); x.globalAlpha = 0.85; x.stroke(); x.globalAlpha = 1;
+        }
+      } else if (pat === "waves") {
+        x.strokeStyle = em ? "rgba(255,255,255,.8)" : col; x.lineWidth = 1.3; x.globalAlpha = em ? 0.6 : 0.75;
+        for (let v = y0 + 6; v < y1; v += 12) { x.beginPath(); for (let u = 0; u <= Wc; u += 2) x.lineTo(u, v + Math.sin((u / Wc) * TAU * 2 + v * 0.05) * 3.5); x.stroke(); }
+      } else if (pat === "stripes") {
+        x.fillStyle = col;
+        for (let i = 0; i < hh / 16; i++) {
+          const v = y0 + R2() * hh, u = R2() * Wc, l = 14 + R2() * 22, t = 2 + R2() * 3;
+          x.beginPath(); x.moveTo(u - l / 2, v); x.quadraticCurveTo(u, v - t * 2, u + l / 2, v + (R2() - 0.5) * 6); x.quadraticCurveTo(u, v + t, u - l / 2, v); x.fill();
+        }
+      } else if (pat === "petals") {
+        for (let i = 0; i < hh / 26; i++) {
+          const u = R2() * Wc, v = y0 + R2() * hh, rad = 2.2 + R2() * 1.6;
+          x.fillStyle = col; x.globalAlpha = 0.85;
+          for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; x.beginPath(); x.ellipse(u + Math.cos(a) * rad, v + Math.sin(a) * rad, rad * 0.75, rad * 0.5, a, 0, TAU); x.fill(); }
+          x.fillStyle = "#ffd36b"; x.beginPath(); x.arc(u, v, rad * 0.4, 0, TAU); x.fill(); x.globalAlpha = 1;
+        }
+      } else if (pat === "hex") {
+        const a = 5.33, hx = a * Math.sqrt(3); x.strokeStyle = em ? "rgba(255,255,255,.9)" : col; x.lineWidth = em ? 1 : 0.9;
+        for (let row = 0, v = y0; v < y1 + a * 2; v += a * 1.5, row++) for (let u = (row % 2) * hx / 2; u < Wc + hx; u += hx) {
+          x.beginPath(); for (let k = 0; k <= 6; k++) { const t = (k / 6) * TAU + Math.PI / 6; x.lineTo(u + Math.cos(t) * a, v + Math.sin(t) * a); } x.stroke();
+        }
+      } else if (pat === "marble") {
+        x.strokeStyle = col; x.globalAlpha = 0.55;
+        for (let k = 0; k < hh / 60 + 2; k++) { let u = R2() * Wc, v = y1 - R2() * hh; x.lineWidth = 0.5 + R2() * 1.3; x.beginPath(); x.moveTo(u, v); for (let j = 0; j < 14; j++) { u += (R2() - 0.5) * 10; v -= 4 + R2() * 10; x.lineTo(u, v); } x.stroke(); }
+        x.globalAlpha = 1;
+      } else if (pat === "rainbow") {
+        const hues = 6, bh = hh / (hues * 2);
+        for (let i = 0; i < hues * 2; i++) { x.fillStyle = em ? `rgba(255,255,255,${0.5 + (i % 2) * 0.2})` : `hsl(${(i * 360) / hues % 360},95%,58%)`; x.fillRect(0, y0 + i * bh, Wc, bh + 0.5); }
+      } else if (pat === "nebula") {
+        if (!em) for (let i = 0; i < hh / 40; i++) { const u = R2() * Wc, v = y0 + R2() * hh, rad = 8 + R2() * 18, g = x.createRadialGradient(u, v, 0, u, v, rad); const c2 = i % 2 ? col : skin.accent || "#6fb6ff"; g.addColorStop(0, c2 + "88"); g.addColorStop(1, c2 + "00"); x.fillStyle = g; x.fillRect(u - rad, v - rad, rad * 2, rad * 2); }
+        for (let i = 0; i < hh / 7; i++) { const u = R2() * Wc, v = y0 + R2() * hh; x.fillStyle = "#fff"; x.globalAlpha = 0.3 + R2() * 0.7; x.fillRect(u, v, R2() < 0.1 ? 1.6 : 0.9, R2() < 0.1 ? 1.6 : 0.9); }
+        x.globalAlpha = 1;
+      }
+      x.restore();
+    }
+    x.restore();
+    void rr; void r;
+  }
+}
+
 function cueTextures(skin, neon) {
   const Wc = 64, Hc = 2048, c = mkCanvas(Wc, Hc), x = c.getContext("2d");
+  const glowPat = !neon && skin.pattern && GLOW_PAT[skin.pattern];
+  const ec = glowPat ? mkCanvas(Wc, Hc) : null, ex = ec ? ec.getContext("2d") : null;
+  if (ex) { ex.fillStyle = "#000"; ex.fillRect(0, 0, Wc, Hc); }
   const rc = mkCanvas(8, Hc), rx = rc.getContext("2d");
   const Y = (f) => Hc * (1 - f); // f=0 ujung (tip) → baris bawah kanvas
   const band = (fa, fb, col, rough = 0.32, metal = 0) => {
@@ -177,9 +263,12 @@ function cueTextures(skin, neon) {
     const r = rng(7);
     for (let i = 0; i < 26; i++) { x.strokeStyle = `rgba(110,70,25,${0.05 + r() * 0.08})`; x.lineWidth = 0.6 + r(); const u = r() * Wc; x.beginPath(); x.moveTo(u, Y(0.04)); x.lineTo(u + (r() - 0.5) * 6, Y(FJ)); x.stroke(); }
   }
+  if (!neon && skin.pattern && (skin.pattern === "nebula" || skin.rarity === "legendary" || (skin.rarity === "epic" && GLOW_PAT[skin.pattern])))
+    cuePattern([x, ex], skin, Y, Wc, skin.pattern === "nebula" ? 0.05 : 0.2, FJ - 0.005, 2);
   band(FJ, FJ + 0.016, "#c9ced6", 0.22, 1);
   band(FJ + 0.004, FJ + 0.006, "#3a3c42", 0.4, 1); band(FJ + 0.011, FJ + 0.013, "#3a3c42", 0.4, 1);
   grad(FJ + 0.016, 0.7, fore, fore, 0.26);
+  if (!neon && skin.pattern) cuePattern([x, ex], skin, Y, Wc, FJ + 0.016, 0.7, 0);
   // "points": 4 sisipan runcing mengelilingi forearm
   for (let k = 0; k < 4; k++) {
     const u = ((k + 0.5) / 4) * Wc, hw = Wc * 0.085;
@@ -191,11 +280,94 @@ function cueTextures(skin, neon) {
   for (let f = 0.709; f < 0.859; f += 0.0035) { x.fillStyle = "rgba(255,255,255,.07)"; x.fillRect(0, Y(f + 0.0014), Wc, 2); x.fillStyle = "rgba(0,0,0,.25)"; x.fillRect(0, Y(f + 0.003), Wc, 2); }
   band(0.86, 0.868, ring, 0.25, skin.ring ? 0.6 : 0);
   grad(0.868, 0.986, skin.butt[0], skin.butt[1], 0.24);
+  if (!neon && skin.pattern) cuePattern([x, ex], skin, Y, Wc, 0.868, 0.986, 1);
   band(0.9, 0.904, ring, 0.25, 0.6); band(0.952, 0.956, ring, 0.25, 0.6);
   band(0.986, 1, "#0b0b0c", 0.8);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
   const rm = new THREE.CanvasTexture(rc);
-  return { map, rm };
+  const em = ec ? new THREE.CanvasTexture(ec) : null;
+  if (em) em.colorSpace = THREE.SRGBColorSpace;
+  return { map, rm, em, canvas: c };
+}
+
+/** Gambar pratinjau stik mendatar (untuk toko): ujung di kiri, pangkal di kanan. */
+export function cuePreviewUrl(skin, w = 560, h = 30) {
+  const { map, rm, em, canvas } = cueTextures(skin, false);
+  map.dispose(); rm.dispose(); if (em) em.dispose();
+  const o = mkCanvas(w, h), x = o.getContext("2d");
+  const tip = h * 0.36, butt = h * 0.94;
+  x.beginPath(); x.moveTo(0, h / 2 - tip / 2); x.lineTo(w, h / 2 - butt / 2); x.lineTo(w, h / 2 + butt / 2); x.lineTo(0, h / 2 + tip / 2); x.closePath(); x.clip();
+  x.save(); x.setTransform(0, h / canvas.width, -w / canvas.height, 0, w, 0); x.drawImage(canvas, 0, 0); x.restore();
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(255,255,255,.35)"); g.addColorStop(0.35, "rgba(255,255,255,0)"); g.addColorStop(0.7, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.45)");
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  return o.toDataURL();
+}
+
+/** Motif kain meja (dibuat halus supaya bola tetap mudah terlihat). Mengembalikan tekstur emisif (lava) atau null. */
+function paintClothPattern(c2, pat, cx0, cy0, cxw, cyh, pw, ph, CS) {
+  const r = rng(hashStr(pat) + 17);
+  c2.save();
+  if (pat === "galaxy") {
+    for (let i = 0; i < 14; i++) {
+      const x = cx0 + r() * cxw, y = cy0 + r() * cyh, rad = 60 + r() * 160, g = c2.createRadialGradient(x, y, 0, x, y, rad);
+      const col = ["255,122,217", "111,182,255", "160,110,255"][i % 3];
+      g.addColorStop(0, `rgba(${col},.16)`); g.addColorStop(1, `rgba(${col},0)`); c2.fillStyle = g; c2.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 900; i++) { c2.fillStyle = `rgba(255,255,255,${0.15 + r() * 0.5})`; const s0 = r() < 0.06 ? 1.3 : 0.55; c2.fillRect(cx0 + r() * cxw, cy0 + r() * cyh, s0, s0); }
+  } else if (pat === "camo") {
+    const cols = ["rgba(40,52,24,.55)", "rgba(110,120,70,.38)", "rgba(25,30,14,.5)", "rgba(80,92,48,.45)"];
+    for (let i = 0; i < 260; i++) { c2.fillStyle = cols[i % 4]; c2.beginPath(); c2.ellipse(cx0 + r() * cxw, cy0 + r() * cyh, 14 + r() * 34, 9 + r() * 22, r() * 3, 0, TAU); c2.fill(); }
+  } else if (pat === "royal") {
+    c2.strokeStyle = "rgba(212,175,55,.32)"; c2.lineWidth = 1.4; c2.strokeRect(16, 16, W - 32, H - 32);
+    c2.strokeStyle = "rgba(212,175,55,.18)"; c2.lineWidth = 0.8; c2.strokeRect(21, 21, W - 42, H - 42);
+    const cx = W / 2, cy = H / 2;
+    c2.strokeStyle = "rgba(212,175,55,.3)"; c2.lineWidth = 1.6; c2.beginPath(); c2.arc(cx, cy, 52, 0, TAU); c2.stroke();
+    c2.lineWidth = 0.8; c2.beginPath(); c2.arc(cx, cy, 46, 0, TAU); c2.stroke();
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU; c2.beginPath(); c2.moveTo(cx + Math.cos(a) * 46, cy + Math.sin(a) * 46); c2.lineTo(cx + Math.cos(a) * (k % 2 ? 36 : 28), cy + Math.sin(a) * (k % 2 ? 36 : 28)); c2.stroke(); }
+    // mahkota kecil
+    c2.fillStyle = "rgba(212,175,55,.3)"; c2.beginPath(); c2.moveTo(cx - 16, cy + 8); c2.lineTo(cx - 16, cy - 6); c2.lineTo(cx - 8, cy + 1); c2.lineTo(cx, cy - 12); c2.lineTo(cx + 8, cy + 1); c2.lineTo(cx + 16, cy - 6); c2.lineTo(cx + 16, cy + 8); c2.closePath(); c2.fill();
+    for (const [x, y] of [[40, 40], [W - 40, 40], [40, H - 40], [W - 40, H - 40]]) { c2.save(); c2.translate(x, y); c2.rotate(Math.PI / 4); c2.strokeStyle = "rgba(212,175,55,.28)"; c2.strokeRect(-6, -6, 12, 12); c2.restore(); }
+  } else if (pat === "ocean") {
+    c2.lineWidth = 1.1;
+    for (let i = 0; i < 420; i++) {
+      let x = cx0 + r() * cxw, y = cy0 + r() * cyh; c2.strokeStyle = `rgba(200,250,255,${0.05 + r() * 0.08})`; c2.beginPath(); c2.moveTo(x, y);
+      for (let j = 0; j < 4; j++) { const nx = x + (r() - 0.5) * 50, ny = y + (r() - 0.5) * 50; c2.quadraticCurveTo((x + nx) / 2 + (r() - 0.5) * 20, (y + ny) / 2 + (r() - 0.5) * 20, nx, ny); x = nx; y = ny; }
+      c2.stroke();
+    }
+  } else if (pat === "carbon") {
+    const sz = 5;
+    for (let y = cy0, row = 0; y < cy0 + cyh; y += sz, row++) for (let x = cx0 + ((row % 2) * sz) / 2, col = 0; x < cx0 + cxw; x += sz, col++) {
+      c2.fillStyle = (row + col) % 2 ? "rgba(255,255,255,.045)" : "rgba(0,0,0,.12)"; c2.fillRect(x, y, sz * 0.92, sz * 0.92);
+    }
+  } else if (pat === "sakura") {
+    for (let i = 0; i < 110; i++) {
+      const x = cx0 + r() * cxw, y = cy0 + r() * cyh, rad = 3 + r() * 4, a0 = r() * TAU;
+      c2.fillStyle = `rgba(255,${215 + r() * 40 | 0},235,${0.1 + r() * 0.12})`;
+      for (let k = 0; k < 5; k++) { const a = a0 + (k / 5) * TAU; c2.beginPath(); c2.ellipse(x + Math.cos(a) * rad, y + Math.sin(a) * rad, rad * 0.8, rad * 0.5, a, 0, TAU); c2.fill(); }
+    }
+  } else if (pat === "lava") {
+    // retakan menyala: dilukis juga ke kanvas emisif
+    const ec = mkCanvas(pw, ph), ex = ec.getContext("2d");
+    ex.fillStyle = "#000"; ex.fillRect(0, 0, pw, ph); ex.setTransform(CS, 0, 0, CS, -cx0 * CS, -cy0 * CS);
+    const paths = [];
+    for (let k = 0; k < 26; k++) {
+      let x = cx0 + r() * cxw, y = cy0 + r() * cyh, a = r() * TAU; const pts = [[x, y]];
+      for (let j = 0; j < 9; j++) { a += (r() - 0.5) * 1.4; const l = 14 + r() * 30; x += Math.cos(a) * l; y += Math.sin(a) * l; pts.push([x, y]); }
+      paths.push([pts, 0.6 + r() * 1.6]);
+    }
+    for (const [ctx, em] of [[c2, false], [ex, true]]) {
+      for (const [pts, w] of paths) {
+        ctx.save(); ctx.lineCap = ctx.lineJoin = "round";
+        if (!em) { ctx.shadowColor = "rgba(255,90,20,.9)"; ctx.shadowBlur = 6 * CS; }
+        ctx.strokeStyle = em ? "rgba(255,120,40,1)" : "rgba(255,110,30,.85)"; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+        ctx.strokeStyle = em ? "rgba(255,230,140,1)" : "rgba(255,220,120,.9)"; ctx.lineWidth = w * 0.35; ctx.stroke(); ctx.restore();
+      }
+    }
+    c2.restore();
+    const t = new THREE.CanvasTexture(ec); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  c2.restore();
+  return null;
 }
 
 /* ======================================================================= */
@@ -280,8 +452,10 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
 
     /* -- warna -- */
     const CY = p.neonA || "#31e6ff", MG = p.neonB || "#ff3df0";
-    const clothAlb = neon ? shadeH(CY, 0.11) : `hsl(${p.cloth.h},${Math.max(0, p.cloth.s - 4)}%,${p.cloth.s < 15 ? 30 : 27}%)`;
-    const clothHi = neon ? shadeH(CY, 0.17) : `hsl(${p.cloth.h},${Math.max(0, p.cloth.s - 10)}%,${p.cloth.s < 15 ? 34 : 31}%)`;
+    const cL = p.cloth.l != null ? p.cloth.l : p.cloth.s < 15 ? 30 : 27, cPat = neon ? null : p.cloth.pattern;
+    const clothAlb = neon ? shadeH(CY, 0.11) : `hsl(${p.cloth.h},${Math.max(0, p.cloth.s - 4)}%,${cL}%)`;
+    const clothHi = neon ? shadeH(CY, 0.17) : `hsl(${p.cloth.h},${Math.max(0, p.cloth.s - 10)}%,${cL + 4}%)`;
+    let clothEm = null;
 
     /* -- kain (tekstur 2048 untuk area di bawah bantalan juga) -- */
     const cx0 = -DCU, cy0 = -DCU, cxw = W + 2 * DCU, cyh = H + 2 * DCU, CS = 2048 / cxw;
@@ -300,6 +474,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
         c2.globalAlpha = 0.5; c2.fillStyle = lg; c2.fillRect(-300, -300, 600, 600); c2.restore();
       }
       c2.globalAlpha = 1;
+      if (cPat) clothEm = paintClothPattern(c2, cPat, cx0, cy0, cxw, cyh, cc.width, cc.height, CS);
       // arah sapuan bulu kain
       for (let i = 0; i < 900; i++) { c2.fillStyle = rand() < 0.5 ? "rgba(255,255,255,.022)" : "rgba(0,0,0,.035)"; c2.fillRect(cx0 + rand() * cxw, cy0 + rand() * cyh, 40 + rand() * 220, 0.5 + rand() * 1.2); }
       // bekas kapur tipis
@@ -351,8 +526,9 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     const bump = feltNoise.clone(); bump.userData = {}; bump.repeat.set(26, 13); bump.needsUpdate = true;
     const clothMat = new THREE.MeshStandardMaterial({
       map: clothTex, roughness: 0.95, metalness: 0, bumpMap: bump, bumpScale: 0.35, envMapIntensity: 0.25,
-      emissive: neon ? new THREE.Color(0xffffff) : new THREE.Color(0), emissiveMap: neon ? clothTex : null, emissiveIntensity: neon ? 0.55 : 0,
+      emissive: neon || clothEm ? new THREE.Color(0xffffff) : new THREE.Color(0), emissiveMap: neon ? clothTex : clothEm, emissiveIntensity: neon ? 0.55 : clothEm ? 1 : 0,
     });
+    if (clothEm) neonMats.push([clothMat, 0.85, 0.25]);
     if (neon) neonMats.push([clothMat, 0.45, 0.2]);
     const slateMat = new THREE.MeshStandardMaterial({ color: 0x15110d, roughness: 0.9 });
 
@@ -365,7 +541,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     slate.receiveShadow = true; tableG.add(slate);
 
     /* -- bantalan karet berlapis kain -- */
-    const cushCol = neon ? shadeH(CY, 0.15) : `hsl(${p.cloth.h},${Math.max(0, p.cloth.s - 2)}%,${p.cloth.s < 15 ? 27 : 24}%)`;
+    const cushCol = neon ? shadeH(CY, 0.15) : `hsl(${p.cloth.h},${Math.max(0, p.cloth.s - 2)}%,${Math.max(6, cL - 3)}%)`;
     const ct = mkCanvas(128, 128), cx = ct.getContext("2d"); cx.fillStyle = cushCol; cx.fillRect(0, 0, 128, 128);
     cx.globalAlpha = 0.2; cx.globalCompositeOperation = "overlay"; cx.drawImage(noiseTile(128, 5, 40), 0, 0);
     const cushTex = new THREE.CanvasTexture(ct); cushTex.colorSpace = THREE.SRGBColorSpace; cushTex.wrapS = cushTex.wrapT = THREE.RepeatWrapping;
@@ -695,8 +871,10 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
 
   /* ====== Bola ====== */
   let ballKey = "", BM = [], ballR = 12.5, neonOn = false;
-  function setBalls(rules, R, count, neon, colsFor) {
-    const key = [rules === "snooker" ? "s" : "p", R, count, neon].join("|");
+  function setBalls(rules, R, count, neon, colsFor, set?: number[][]) {
+    const pool = rules !== "snooker" && rules !== "carom";
+    BCOL = pool && set ? [null, ...set] : COL;
+    const key = [rules === "snooker" ? "s" : rules === "carom" ? "c" : "p", R, count, neon, pool && set ? JSON.stringify(set) : ""].join("|");
     neonOn = neon; ballR = R;
     if (key === ballKey) return;
     ballKey = key;
@@ -740,13 +918,11 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     void lift;
   }
 
-  /* ====== Stik ====== */
-  let cueMesh = null, cueKey = "";
-  function setCue(skin, neon, R) {
-    const key = JSON.stringify([skin, neon, R]);
-    if (key === cueKey) return;
-    cueKey = key;
-    if (cueMesh) { fxG.remove(cueMesh); cueMesh.geometry.dispose(); cueMesh.material.map.dispose(); cueMesh.material.roughnessMap.dispose(); cueMesh.material.dispose(); }
+  /* ====== Stik (satu per pemain; disimpan agar ganti giliran tidak membangun ulang) ====== */
+  let cueMesh = null;
+  const cueCache = new Map(); // key → mesh
+  let sideKeys = ["", ""];
+  function buildCueMesh(skin, neon, R) {
     const kk = Math.max(0.75, R / 12.5), len = 600 * kk, tw = 2.75 * kk, jw = 4.5 * kk, bw = 6.4 * kk, FJ = 0.48;
     const rAt = (f) => (f < FJ ? tw + (jw - tw) * (f / FJ) : jw + (bw - jw) * ((f - FJ) / (1 - FJ)));
     const pts = [new THREE.Vector2(0.001, -0.9 * kk), new THREE.Vector2(tw * 0.75, -0.55 * kk), new THREE.Vector2(tw * 0.97, -0.15 * kk)];
@@ -757,17 +933,131 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     // perbaiki v supaya sebanding panjang (titik kubah ujung → v≈0)
     const uv = g.attributes.uv, pos = g.attributes.position;
     for (let i = 0; i < uv.count; i++) uv.setY(i, clamp(pos.getY(i) / len, 0, 1));
-    const { map, rm } = cueTextures(skin, neon);
+    const { map, rm, em } = cueTextures(skin, neon);
     const mat = new THREE.MeshPhysicalMaterial({ map, roughnessMap: rm, metalnessMap: rm, roughness: 1, metalness: 1, clearcoat: 0.9, clearcoatRoughness: 0.12, envMapIntensity: 1 });
-    if (neon || skin.glow) { mat.emissive = new THREE.Color(skin.glow || skin.accent || "#31e6ff"); mat.emissiveIntensity = neon ? 0.35 : 0.2; }
-    cueMesh = new THREE.Mesh(g, mat); cueMesh.castShadow = true; cueMesh.visible = false;
-    cueMesh.userData.len = len;
-    fxG.add(cueMesh);
+    let ei = 0;
+    if (em) { mat.emissiveMap = em; mat.emissive = new THREE.Color(skin.fx === "rainbow" ? "#ffffff" : skin.glow || skin.patCol || "#ffffff"); ei = skin.pattern === "flames" ? 1.1 : skin.pattern === "rainbow" ? 0.55 : 0.9; }
+    else if (neon || skin.glow) { mat.emissive = new THREE.Color(skin.glow || skin.accent || "#31e6ff"); ei = neon ? 0.35 : 0.2; }
+    mat.emissiveIntensity = ei;
+    const m = new THREE.Mesh(g, mat); m.castShadow = true; m.visible = false;
+    m.userData = { len, rAt, skin: neon ? null : skin, ei };
+    fxG.add(m);
+    return m;
+  }
+  function disposeCue(m) { fxG.remove(m); m.geometry.dispose(); const mt = m.material; mt.map?.dispose(); mt.roughnessMap?.dispose(); mt.emissiveMap?.dispose(); mt.dispose(); }
+  /** skins[i] = stik pemain i. */
+  function setCues(skins, neon, R) {
+    const keys = skins.map((sk) => JSON.stringify([sk, neon, R]));
+    keys.forEach((k, i) => { if (!cueCache.has(k)) cueCache.set(k, buildCueMesh(skins[i], neon, R)); });
+    for (const [k, m] of cueCache) if (!keys.includes(k)) { if (cueMesh === m) cueMesh = null; disposeCue(m); cueCache.delete(k); }
+    sideKeys = keys;
+    lastSig = "";
+  }
+  function setCue(skin, neon, R) { setCues([skin, skin], neon, R); }
+
+  /* ====== Efek partikel stik ====== */
+  const FXN = 220;
+  const fxVS = `attribute float size; attribute vec4 pcol; varying vec4 vC; uniform float uScale;
+    void main(){ vC = pcol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * uScale / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`;
+  const fxFS = `varying vec4 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; float a = smoothstep(1.0, 0.0, r); a = a * (0.55 + 0.45 * a); if (a <= 0.002) discard; gl_FragColor = vec4(vC.rgb, vC.a * a); }`;
+  function mkSys(additive) {
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(FXN * 3), col = new Float32Array(FXN * 4), size = new Float32Array(FXN);
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("pcol", new THREE.BufferAttribute(col, 4));
+    geo.setAttribute("size", new THREE.BufferAttribute(size, 1));
+    const mat = new THREE.ShaderMaterial({ uniforms: { uScale: { value: 400 } }, vertexShader: fxVS, fragmentShader: fxFS, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+    const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; fxG.add(pts);
+    return { pts, pos, col, size, list: [] };
+  }
+  const sysAdd = mkSys(true), sysNorm = mkSys(false);
+  const _cc = new THREE.Color(), _fv = new THREE.Vector3();
+  let fxAcc = 0;
+  function spawn(sys, p) { if (sys.list.length < FXN) sys.list.push(p); }
+  /** titik pada permukaan stik (ruang fxG) di fraksi panjang f */
+  function cuePoint(m, f, out, rOff = 0) {
+    const ud = m.userData, a = Math.random() * TAU, r = ud.rAt(f) + rOff;
+    out.set(Math.cos(a) * r, f * ud.len, Math.sin(a) * r).applyMatrix4(m.matrix);
+    return out;
+  }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[(Math.random() * arr.length) | 0];
+  function emitCueFx(m, dt, now) {
+    const sk = m.userData.skin; if (!sk || !sk.fx) return;
+    const cols = sk.fxCol || [sk.glow || "#ffffff"], q = quality === "low" ? 0.35 : quality === "med" ? 0.7 : 1;
+    const rate = { fire: 110, electric: 0, galaxy: 30, frost: 20, sparkle: 22, smoke: 30, petals: 14, rainbow: 44, pulse: 0 }[sk.fx] * q;
+    fxAcc += rate * dt;
+    m.updateMatrix();
+    while (fxAcc >= 1) {
+      fxAcc -= 1;
+      if (sk.fx === "fire") { cuePoint(m, rnd(0.12, 0.985), _fv); spawn(sysAdd, { x: _fv.x, y: _fv.y, z: _fv.z, vx: rnd(-6, 6), vy: rnd(22, 46), vz: rnd(-6, 6), l: 0, L: rnd(0.35, 0.75), s0: rnd(10, 18), s1: 2, c: pick(cols), a: 0.9, kind: 0 }); }
+      else if (sk.fx === "galaxy") { cuePoint(m, rnd(0.05, 0.98), _fv, rnd(1, 6)); spawn(sysAdd, { x: _fv.x, y: _fv.y, z: _fv.z, vx: rnd(-2, 2), vy: rnd(-1, 3), vz: rnd(-2, 2), l: 0, L: rnd(1.2, 2.4), s0: rnd(4, 8), s1: 0, c: pick(cols), a: 1, kind: 2, ph: rnd(0, 6) }); }
+      else if (sk.fx === "frost") { cuePoint(m, rnd(0.1, 0.985), _fv, rnd(0, 3)); spawn(sysAdd, { x: _fv.x, y: _fv.y, z: _fv.z, vx: rnd(-4, 4), vy: rnd(-9, -3), vz: rnd(-4, 4), l: 0, L: rnd(1.1, 1.9), s0: rnd(9, 15), s1: 20, c: pick(cols), a: 0.38, kind: 0 }); }
+      else if (sk.fx === "sparkle") { cuePoint(m, rnd(0.1, 0.985), _fv, 0.5); spawn(sysAdd, { x: _fv.x, y: _fv.y, z: _fv.z, vx: 0, vy: rnd(0, 4), vz: 0, l: 0, L: rnd(0.45, 0.8), s0: rnd(6, 10), s1: 0, c: pick(cols), a: 1, kind: 1 }); }
+      else if (sk.fx === "smoke") {
+        cuePoint(m, rnd(0.15, 0.985), _fv); spawn(sysNorm, { x: _fv.x, y: _fv.y, z: _fv.z, vx: rnd(-4, 4), vy: rnd(8, 16), vz: rnd(-4, 4), l: 0, L: rnd(1, 1.6), s0: rnd(7, 11), s1: 22, c: cols[1] || "#2a1440", a: 0.45, kind: 0 });
+        if (Math.random() < 0.4) { cuePoint(m, rnd(0.55, 0.985), _fv); spawn(sysAdd, { x: _fv.x, y: _fv.y, z: _fv.z, vx: rnd(-3, 3), vy: rnd(10, 20), vz: rnd(-3, 3), l: 0, L: rnd(0.6, 1), s0: rnd(3, 5), s1: 0.5, c: cols[0], a: 0.9, kind: 0 }); }
+      }
+      else if (sk.fx === "petals") { cuePoint(m, rnd(0.1, 0.985), _fv, 1); spawn(sysNorm, { x: _fv.x, y: _fv.y, z: _fv.z, vx: rnd(-6, 6), vy: rnd(-12, -5), vz: rnd(-6, 6), l: 0, L: rnd(1.4, 2.2), s0: rnd(5, 8), s1: 4, c: pick(cols), a: 0.95, kind: 3, ph: rnd(0, 6) }); }
+      else if (sk.fx === "rainbow") { cuePoint(m, rnd(0.04, 0.985), _fv, rnd(0, 3)); _cc.setHSL(((now / 1000) * 0.25 + Math.random() * 0.3) % 1, 1, 0.6); spawn(sysAdd, { x: _fv.x, y: _fv.y, z: _fv.z, vx: rnd(-3, 3), vy: rnd(2, 9), vz: rnd(-3, 3), l: 0, L: rnd(0.5, 0.9), s0: rnd(5, 9), s1: 0, c: "#" + _cc.getHexString(), a: 1, kind: 1 }); }
+    }
+    if (sk.fx === "electric" && Math.random() < 14 * dt * q) {
+      // percikan listrik: kumpulan titik terang sesaat di satu titik stik
+      const f = rnd(0.08, 0.95); cuePoint(m, f, _fv, 0.5);
+      for (let i = 0; i < 7; i++) spawn(sysAdd, { x: _fv.x, y: _fv.y, z: _fv.z, vx: rnd(-55, 55), vy: rnd(-30, 55), vz: rnd(-55, 55), l: 0, L: rnd(0.1, 0.28), s0: rnd(4, 8), s1: 0.5, c: pick(cols), a: 1, kind: 0 });
+    }
+    // denyut cahaya material
+    const mt = m.material, ei = m.userData.ei || 0.2, t = now / 1000;
+    if (sk.fx === "pulse") mt.emissiveIntensity = ei * (0.45 + 0.75 * (0.5 + 0.5 * Math.sin(t * 2.6)));
+    else if (sk.fx === "rainbow") { mt.emissive.setHSL((t * 0.18) % 1, 1, 0.55); mt.emissiveIntensity = ei; }
+    else if (sk.fx === "electric") mt.emissiveIntensity = ei * (Math.random() < 0.12 ? 1.8 : 0.75 + 0.15 * Math.sin(t * 30));
+    else if (sk.fx === "fire") mt.emissiveIntensity = ei * (0.8 + 0.25 * Math.sin(t * 11) * Math.sin(t * 7.3));
+    else if (sk.fx === "galaxy" || sk.fx === "frost") mt.emissiveIntensity = ei * (0.75 + 0.3 * Math.sin(t * 1.7));
+  }
+  /** ledakan kecil saat stik menyentuh bola putih (hanya stik berefek) */
+  function cueBurst(x, y, side = 0) {
+    const m = cueCache.get(sideKeys[side] || sideKeys[0]), sk = m && m.userData.skin;
+    if (!sk || !sk.fx) return;
+    const cols = sk.fxCol || ["#ffffff"], n = quality === "low" ? 12 : 28, sys = sk.fx === "smoke" || sk.fx === "petals" ? sysNorm : sysAdd;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, sp = rnd(40, 130);
+      if (sk.fx === "rainbow") _cc.setHSL(Math.random(), 1, 0.6);
+      spawn(sys, { x: x - W / 2, y: ballR * rnd(0.6, 1.4), z: y - H / 2, vx: Math.cos(a) * sp, vy: rnd(5, 40), vz: Math.sin(a) * sp, l: 0, L: rnd(0.35, 0.7), s0: rnd(4, 8), s1: 0.5, c: sk.fx === "rainbow" ? "#" + _cc.getHexString() : pick(cols), a: sys === sysNorm ? 0.8 : 1, kind: 0, drag: 3 });
+    }
+  }
+  function stepSys(sys, dt, now) {
+    const L = sys.list;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const p = L[i]; p.l += dt;
+      if (p.l >= p.L) { L[i] = L[L.length - 1]; L.pop(); continue; }
+      if (p.drag) { const k = Math.exp(-p.drag * dt); p.vx *= k; p.vz *= k; p.vy -= 60 * dt; }
+      if (p.kind === 3) { p.vx += Math.sin(now / 300 + p.ph) * 14 * dt; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    }
+    const n = L.length;
+    for (let i = 0; i < n; i++) {
+      const p = L[i], e = p.l / p.L;
+      sys.pos[i * 3] = p.x; sys.pos[i * 3 + 1] = p.y; sys.pos[i * 3 + 2] = p.z;
+      _cc.set(p.c);
+      let a = p.a * (1 - e), sz = p.s0 + (p.s1 - p.s0) * e;
+      if (p.kind === 1) { const k = Math.sin(e * Math.PI); sz = p.s0 * k; a = p.a * k; }
+      else if (p.kind === 2) { const tw = 0.55 + 0.45 * Math.sin(now / 160 + p.ph); sz = p.s0 * tw; a = p.a * Math.sin(e * Math.PI); }
+      sys.col[i * 4] = _cc.r; sys.col[i * 4 + 1] = _cc.g; sys.col[i * 4 + 2] = _cc.b; sys.col[i * 4 + 3] = a;
+      sys.size[i] = sz;
+    }
+    const g = sys.pts.geometry;
+    g.setDrawRange(0, n);
+    g.attributes.position.needsUpdate = g.attributes.pcol.needsUpdate = g.attributes.size.needsUpdate = true;
+    sys.pts.visible = n > 0;
+    sys.pts.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    return n;
   }
   const _up = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3();
   function poseCue(c) {
+    for (const m of cueCache.values()) m.visible = false;
+    if (!c) { cueMesh = null; return; }
+    cueMesh = cueCache.get(sideKeys[c.side || 0] || sideKeys[0]) || null;
     if (!cueMesh) return;
-    if (!c) { cueMesh.visible = false; return; }
     const R = ballR, ca = Math.cos(c.aim), sa = Math.sin(c.aim);
     const gap = R + 3 + c.pull, off = c.spinX * R * 0.5;
     let elev = Math.max(0.09 + Math.max(0, -c.spinY) * 0.05, c.elev || 0);
@@ -1031,6 +1321,10 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     }
     // stik
     poseCue(fr.cue);
+    const fdt = clamp((now - (lastT || now)) / 1000, 0, 0.05);
+    if (cueMesh && cueMesh.visible) emitCueFx(cueMesh, fdt, now);
+    const nFx = stepSys(sysAdd, fdt, now) + stepSys(sysNorm, fdt, now);
+    const fxLive = nFx > 0 || !!(cueMesh && cueMesh.visible && cueMesh.userData.skin && cueMesh.userData.skin.fx);
     // garis bantu
     const gd = fr.guide;
     for (const m of [gAim, gAimD, gObj, gTan, gP1, gP2]) m.visible = false;
@@ -1113,7 +1407,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     let sig = objSig + "|" + e.map(q).join(",") + pe[8].toFixed(4) + pe[9].toFixed(4) + pe[0].toFixed(4) + V.cw + "x" + V.ch;
     for (const m of [gAim, gAimD, gObj, gTan, gP1, gP2]) if (m.visible) { const a = m.geometry.attributes.position.array; sig += "g" + q(a[0]) + q(a[2]) + q(a[9]) + q(a[11]); }
     if (ghostRing.visible) sig += "gh" + q(ghostRing.position.x) + q(ghostRing.position.z);
-    if (bihRing.visible || np > 0 || nf || fr.sinking.length) sig += "anim" + now;
+    if (bihRing.visible || np > 0 || nf || fr.sinking.length || fxLive) sig += "anim" + now;
     if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = objSig !== lastObjSig || forceShadow;
     const draw = recMode || sig !== lastSig || forceShadow;
     if (draw) { if (composer) composer.render(); else renderer.render(scene, camera); lastSig = sig; }
@@ -1123,7 +1417,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
   }
 
   return {
-    canvas: glc, setTable, setBalls, setCue, setQuality, resize, setCamera, project, toTable, fitView, render,
+    canvas: glc, setTable, setBalls, setCue, setCues, cueBurst, setQuality, resize, setCamera, project, toTable, fitView, render,
     get quality() { return quality; },
     setRecording(on: boolean) { recMode = on; lastSig = ""; },
     perfInfo: () => ({ dyn, perf, pr: renderer.getPixelRatio(), ema: +emaDt.toFixed(1), bloom: !!composer }),

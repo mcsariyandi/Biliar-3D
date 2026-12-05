@@ -20,10 +20,14 @@ atau duel online melawan teman maupun pemain acak.
 ## Online
 - **Main cepat** — langsung dipasangkan dengan lawan acak yang sedang online di mode yang sama.
 - **Room dengan kode** — buat room, bagikan kode 4 huruf, teman tinggal bergabung. Bisa beda jaringan.
-- **Chat dalam pertandingan** — ketik pesan bebas, pakai frasa cepat yang otomatis tampil dalam bahasa lawan, atau kirim emote. Kata kasar disensor otomatis, dan chat bisa dibisukan.
+- **Teman** — cari pemain lain lewat nickname dan tambahkan sebagai teman walaupun belum pernah bertanding. Lihat siapa yang sedang online atau sedang bermain, lalu ajak main langsung tanpa bertukar kode.
+- **Chat dalam pertandingan** — ketik pesan bebas, pakai frasa cepat yang otomatis tampil dalam bahasa lawan, atau kirim emote. Chat **terenkripsi** sehingga hanya kedua pemain yang bisa membacanya, kata kasar disensor otomatis, dan chat bisa dibisukan.
+- **Blokir & laporkan** — pemain yang diblokir tidak akan dipasangkan lagi denganmu dan tidak bisa mengirim permintaan teman atau ajakan. Pemain yang banyak dilaporkan otomatis disembunyikan chatnya.
+- **Stik masing-masing** — setiap pemain terlihat memakai stiknya sendiri, lengkap dengan efeknya.
 - Batas waktu **45 detik** per giliran, dan stik serta garis bidik lawan terlihat langsung (tenaga pukulannya tetap rahasia).
 - **Lanjut main** — koneksi putus atau aplikasi tertutup? Buka lagi dan tekan *Lanjutkan*.
 - **Peringkat** — Main cepat memakai rating: naik dari Perunggu, Perak, Emas, Platinum, sampai Berlian. Lawan dicari yang rating-nya mirip.
+- **Papan peringkat global per musim** — musim berganti tiap bulan. Di akhir musim kamu mendapat hadiah koin sesuai tier tertinggi, lalu rating ditarik mendekati 1000.
 - **Mode penonton** — pilih dari daftar pertandingan yang sedang berlangsung (nickname kedua pemain, mode, dan jumlah penonton), atau masukkan kode room teman. Chat hanya antara kedua pemain (penonton tidak bisa membacanya), dan pemain melihat berapa orang yang sedang menonton. Tidak mau ditonton orang asing? Matikan *Tampilkan pertandinganku di daftar tonton*.
 - **Rekor** menang–kalah terhadap setiap lawan.
 
@@ -44,12 +48,16 @@ atau duel online melawan teman maupun pemain acak.
 ## Progres
 - **Level & XP** dari setiap game, bola masuk, dan kemenangan.
 - **17 pencapaian**, mulai dari kemenangan pertama hingga massé yang masuk.
-- **Stik koleksi** yang terbuka bertahap: Klasik, Maple, Ebony, Carbon, Gold, dan Ice.
-- Kustomisasi warna kain, kayu meja, dan warna neon.
+- **Koin** dari menang, trick shot, Tantangan Harian, pencapaian, naik level, hadiah login harian (7 hari beruntun, sampai 500 koin), dan hadiah akhir musim.
+- **Toko** berisi 19 stik, 17 kain meja, dan 6 set bola dengan tingkat Biasa, Langka, Epik, dan Legendaris. Stik Epik dan Legendaris punya **efek**: api, listrik, galaksi, pelangi, kelopak sakura, kilau emas, embun es, dan asap gaib, plus ledakan cahaya saat menyodok. Kain bermotif antara lain Galaksi, Lava (retakan menyala), Kerajaan, Samudra, Kamuflase, Karbon, dan Sakura.
+- **Lawan komputer memilih stiknya sendiri** (makin sulit lawannya, makin langka stiknya), dan selalu berbeda dari stikmu.
+- **Sorotan pukulan** — pukulan keren (combo, bank shot, jump, massé, atau beberapa bola sekaligus) tersimpan otomatis dan bisa diputar ulang atau direkam jadi video.
+- Kustomisasi kayu meja dan warna neon.
 - Statistik lengkap: akurasi, rentetan terbaik, break snooker, rekor Time Attack, rating, progres karier, dan rentetan Tantangan Harian.
 
 ## Lainnya
 - Bisa dimainkan **langsung di browser** atau dipasang sebagai **aplikasi Android**; saat membuka versi web, kamu bisa memilih salah satunya.
+- Versi web bisa **dipasang ke layar utama** (termasuk iPhone/iPad): punya ikon sendiri, tampil layar penuh, dan tetap bisa dibuka tanpa internet untuk main offline.
 - **Pemberitahuan update**: begitu versi baru rilis, aplikasi menawarkan update dan langsung mengunduh APK terbaru.
 - **Nickname** yang diisi saat pertama membuka aplikasi dan dipakai di semua mode, dari lawan komputer sampai papan skor online. Setiap nickname unik, tidak ada dua pemain dengan nama yang sama.
 - Tersedia dalam **14 bahasa**: English, Indonesia, Español, Português, Français, Deutsch, Italiano, Русский, Türkçe, Tiếng Việt, ไทย, 简体中文, 日本語, dan 한국어 — otomatis mengikuti bahasa HP.

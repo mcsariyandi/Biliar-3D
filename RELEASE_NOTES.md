@@ -1,6 +1,17 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- 👥 **Teman** — cari pemain lewat nickname dan tambahkan sebagai teman, walau belum pernah bertanding. Lihat siapa yang online atau sedang bermain, lalu tekan *Ajak* untuk langsung main bersama tanpa bertukar kode.
+- 🪙 **Koin & toko** — koin didapat dari menang, trick shot, Tantangan Harian, pencapaian, naik level, dan **hadiah login harian** (7 hari beruntun, hari ke-7 dapat 500 koin). Pemain lama langsung mendapat koin awal sesuai progresnya.
+- 🔥 **19 stik**, 17 di antaranya bisa dibeli: Inferno (api), Petir (listrik), Galaksi, Pelangi, Naga, Phantom (asap gaib), Sakura (kelopak bunga), Kerajaan, Es, dan lainnya. Stik Epik & Legendaris punya efek animasi dan ledakan cahaya saat menyodok.
+- 🎨 **11 kain meja baru**, termasuk kain bermotif Galaksi, Lava (retakan menyala), Kerajaan, Samudra, Kamuflase, Karbon, dan Sakura, plus **6 set bola** (Klasik, Pastel, Permen, Tengah Malam, Permata, Emas Antik).
+- 🎱 **Stik masing-masing pemain** — di mode online kamu melihat stik lawan yang sebenarnya, dan lawan melihat stikmu. Lawan komputer memilih stiknya sendiri (makin sulit, makin langka) dan selalu berbeda dari stikmu. Mode 2 pemain di 1 HP tetap memakai stik pilihan di HP itu.
+- 🏆 **Papan peringkat global per musim** — musim berganti tiap bulan. Hadiah 100–1.500 koin sesuai tier tertinggimu, lalu rating ditarik mendekati 1000.
+- 🚫 **Blokir & laporkan** — lewat tombol ⚑ di panel chat. Pemain yang diblokir tidak dipasangkan lagi di Main cepat dan tidak bisa mengirim permintaan teman atau ajakan. Pemain yang banyak dilaporkan otomatis disembunyikan chatnya.
+- 🎬 **Sorotan pukulan** — combo, bank shot, jump, massé, atau beberapa bola sekaligus tersimpan otomatis (di tab Statistik) dan bisa diputar ulang atau direkam jadi video.
+- 🔒 **Chat terenkripsi** — hanya kedua pemain yang bisa membaca chat.
+- 📲 **Versi web bisa dipasang ke layar utama** (Android & iPhone/iPad) dan dibuka tanpa internet.
+- ⚠️ Mode online versi ini tidak bisa bertemu versi lama. Pastikan temanmu juga sudah update.
 - 💬 **Chat saat bertanding online** — ketik pesan bebas, atau pakai frasa cepat (*Halo!*, *Semoga beruntung!*, *Pukulan bagus!*, *Main lagi?*, dll.) yang otomatis tampil dalam bahasa lawan. Emote kini ada di panel yang sama. Pesan baru muncul sebentar di layar dengan tanda angka di tombol chat. Kata kasar disensor otomatis, dan chat lawan bisa dibisukan.
 - 🔴 **Daftar pertandingan live** — di tab Online kini ada daftar pertandingan yang sedang berlangsung, lengkap dengan nickname kedua pemain, mode, lama main, dan jumlah penonton. Tekan *Tonton* untuk langsung menonton, tanpa perlu kode.
 - 👀 **Jumlah penonton** — pemain dan penonton bisa melihat berapa orang yang sedang menonton.

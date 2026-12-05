@@ -6,9 +6,12 @@ import { STAGES } from "./game/career";
 import { Music, listTracks, addTracks, removeTrack, type Track, type MusicSrc } from "./game/music";
 import * as store from "./game/store";
 import { ROUND_KEYS, champion, newTournament, report, yourMatch, type TState } from "./game/tournament";
-import { CLOTHS, CUES, NEONS, WOODS, clothPalette, cueSwatch, neonSwatch, woodSwatch } from "./game/themes";
+import { CLOTHS, CUES, NEONS, WOODS, BALLSETS, RARITY_COL, FX_ICON, clothPalette, cueSwatch, neonSwatch, woodSwatch, cueById, clothById, ballSetById, itemKey, type ShopKind } from "./game/themes";
+import { cuePreviewUrl } from "./game/render3d";
 import { Link, Matchmaker, Spectator, watchLive, NET_VERSION, claimNick, nickKey, cleanCode, newRoomCode, postDaily, fetchDaily, myDeviceId, type Role, type DailyEntry, type LiveMatch } from "./game/net";
-import { cleanChat, CHAT_MAX, QUICK_CHAT } from "./game/chat";
+import { cleanChat, CHAT_MAX, QUICK_CHAT, ChatCrypto } from "./game/chat";
+import { addHighlight, listHighlights, getHighlight, removeHighlight, type HlMeta } from "./game/highlights";
+import { social, searchPlayers, postRank, fetchRanks, reportCount, seasonId, REPORT_HIDE, type Person, type Invite, type RankEntry } from "./game/social";
 import {
   ActionButton,
   BallIcon,
@@ -47,7 +50,7 @@ type Online = {
 const ONLINE_MODES = ["8ball", "9ball", "snooker"] as const;
 type AppSettings = Settings & {
   name: string; path: boolean; vibe: boolean; cine: boolean;
-  sfxVol: number; crowdOn: boolean; crowdVol: number; musicOn: boolean; musicVol: number; musicSrc: MusicSrc; venue: string; listed: boolean;
+  sfxVol: number; crowdOn: boolean; crowdVol: number; musicOn: boolean; musicVol: number; musicSrc: MusicSrc; venue: string; listed: boolean; balls: string;
 };
 type Session = {
   code: string; role: Role; mode: string; gid: string; first: number; gameNo: number;
@@ -69,7 +72,7 @@ const DEFAULTS = (): AppSettings => ({
   guide: true, sound: true, diff: 1, lang: detectLang(),
   cloth: "green", wood: "mahogany", cue: "classic", cam: "tilt", autoReplay: true, neonA: "#31e6ff", neonB: "#ff3df0",
   gfx: isTouch() ? "med" : "high", name: "", path: true, vibe: true, cine: true,
-  sfxVol: 1, crowdOn: true, crowdVol: 0.7, musicOn: true, musicVol: 0.35, musicSrc: "auto", venue: "classic", listed: true,
+  sfxVol: 1, crowdOn: true, crowdVol: 0.7, musicOn: true, musicVol: 0.35, musicSrc: "auto", venue: "classic", listed: true, balls: "classic",
 });
 
 function loadSettings(): AppSettings {
@@ -191,7 +194,8 @@ export default function App() {
   const [onMode, setOnMode] = useState<string>("8ball");
   const [joinCode, setJoinCode] = useState(roomParam);
   const [copied, setCopied] = useState(false);
-  const [cueHint, setCueHint] = useState("");
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [loginAuto, setLoginAuto] = useState(true); // muncul sekali saat aplikasi dibuka bila hadiah hari ini belum diambil
   const [st, setSt] = useState<UiState | null>(null);
   const [camOpen, setCamOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -241,6 +245,17 @@ export default function App() {
   }, []);
   /* ---- Dibuka lewat web (mis. Vercel): tawarkan pasang APK atau main langsung di browser ---- */
   const isAndroidUA = /Android/i.test(navigator.userAgent);
+  // versi web: tombol "pasang ke layar utama" (Chrome/Edge Android & desktop); iPhone/iPad lewat menu Bagikan
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = typeof matchMedia !== "undefined" && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || (navigator as any).standalone);
+  const [installEvt, setInstallEvt] = useState<any>(null);
+  useEffect(() => {
+    const on = (e: Event) => { e.preventDefault(); setInstallEvt(e); };
+    const done = () => setInstallEvt(null);
+    window.addEventListener("beforeinstallprompt", on); window.addEventListener("appinstalled", done);
+    return () => { window.removeEventListener("beforeinstallprompt", on); window.removeEventListener("appinstalled", done); };
+  }, []);
+  const doInstall = async () => { if (!installEvt) return; try { installEvt.prompt(); await installEvt.userChoice; } catch { /* abaikan */ } setInstallEvt(null); };
   const [webChoice, setWebChoice] = useState(() => {
     if ((window as any).AndroidBridge) return false;
     const q = location.search;
@@ -360,11 +375,12 @@ export default function App() {
         onOver: (info) => onOverRef.current(info),
         onState: setSt,
         onNetSave: (st) => saveSessionRef.current(st),
+        onHighlight: (h) => hlRef.current(h),
       },
       settingsRef.current
     );
     engineRef.current = eng;
-    if (location.search.includes("debug")) { (window as any).__eng = eng; (window as any).__setMenu = setMenu; }
+    if (location.search.includes("debug")) { (window as any).__eng = eng; (window as any).__setMenu = setMenu; (window as any).__soc = { social, postRank, fetchRanks, store }; }
     return () => {
       eng.destroy();
       engineRef.current = null;
@@ -385,6 +401,8 @@ export default function App() {
           if (info.online && o?.mm && info.won != null && o.oppRating != null) {
             const d = store.rateGame(o.oppRating, !!info.won);
             info = { ...info, extra: t("ratingDelta", { d: (d > 0 ? "+" : "") + d, r: store.profile.rating }) };
+            social.setRating(store.profile.rating);
+            postRank(store.profile.season || seasonId(), { n: myName("host"), r: store.profile.rating, w: store.profile.sWL.w, l: store.profile.sWL.l });
           }
           if (info.mode === "tournament" && info.won !== null && tourRef.current) {
             const nt = report(tourRef.current, !!info.won);
@@ -471,7 +489,8 @@ export default function App() {
     engineRef.current?.netDetach();
     setOnline(null); setEmoOpen(false);
     clearSession();
-    specSeen.current.clear(); liveT0.current = 0; peerPriv.current = false;
+    cryptoRef.current = null;
+    specSeen.current.clear(); liveT0.current = 0; peerPriv.current = false; lastPeerU.current = ""; inviteRef.current = null;
     setChatLog([]); setChatOpen(false); setUnread(0); setChatPeek([]); setChatDraft("");
   };
   const enterGame = () => {
@@ -479,18 +498,34 @@ export default function App() {
     setActive(true); setOver(null); setMenu(false); setCamOpen(false); setPending(null); setResumeOffer(null);
   };
   const newGid = () => Math.random().toString(36).slice(2, 10);
+  /** stik tiap pemain online: [host, tamu] */
+  const cuesRef = useRef<string[]>([]);
+  const cryptoRef = useRef<ChatCrypto | null>(null);
+  const peerCueRef = useRef("");
+  const myCue = () => settingsRef.current.cue || "classic";
+  const cleanCue = (c: unknown) => String(c || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 20);
+  const setPeerCue = (c: unknown) => {
+    const o = onlineRef.current; const id = cleanCue(c);
+    if (!o || !id || o.role === "spectator") return;
+    peerCueRef.current = id;
+    const side = o.role === "host" ? 1 : 0;
+    const arr = [...cuesRef.current]; arr[side] = id; cuesRef.current = arr;
+    engineRef.current?.setPlayerCue(side, id);
+  };
   const hostStart = () => {
     const o = onlineRef.current, e = engineRef.current, link = linkRef.current;
     if (!o || !e || !link) return;
     const names = [myName("host"), peerNameRef.current || t("p2")];
+    const cues = [myCue(), peerCueRef.current || "classic"];
+    cuesRef.current = cues;
     const first = gameNo.current % 2; gameNo.current++;
     const gid = newGid();
     namesRef.current = names; firstRef.current = first;
     onlineRef.current = { ...o, gid };
     setOnline((x) => x && { ...x, gid });
     e.audio();
-    e.newGame(o.mode, { net: { link, me: 0, names, first } } as any);
-    link.send("start", { mode: o.mode, names, first, gid, gameNo: gameNo.current, snap: e.netSnapshot(), v: NET_VERSION });
+    e.newGame(o.mode, { net: { link, me: 0, names, first, cues } } as any);
+    link.send("start", { mode: o.mode, names, first, gid, gameNo: gameNo.current, snap: e.netSnapshot(), v: NET_VERSION, cues, k: cryptoRef.current?.pub });
     lastStart.current = { m: o.mode, o: {} };
     enterGame();
     pubLive();
@@ -502,11 +537,13 @@ export default function App() {
     const me = o.role === "host" ? 0 : 1;
     peerNameRef.current = d.names?.[1 - me] || "";
     namesRef.current = d.names || []; firstRef.current = d.first || 0;
+    if (Array.isArray(d.cues)) { cuesRef.current = d.cues.slice(0, 2).map(cleanCue); peerCueRef.current = cuesRef.current[1 - me] || peerCueRef.current; }
     if (typeof d.gameNo === "number") gameNo.current = d.gameNo;
     onlineRef.current = { ...o, gid: d.gid, mode: d.mode };
     setOnline((x) => x && { ...x, mode: d.mode, gid: d.gid, peerName: peerNameRef.current });
     e.audio();
-    e.newGame(d.mode, { net: { link, me, names: d.names, first: d.first, snap: sync ? { b: sync.b } : d.snap } } as any);
+    const cues = [0, 1].map((i) => (i === me ? myCue() : peerCueRef.current || cuesRef.current[i] || "classic"));
+    e.newGame(d.mode, { net: { link, me, names: d.names, first: d.first, cues, snap: sync ? { b: sync.b } : d.snap } } as any);
     if (sync) e.netApplySync(sync);
     lastStart.current = { m: d.mode, o: {} };
     enterGame();
@@ -522,12 +559,14 @@ export default function App() {
   const sendSync = (st: any) => {
     const o = onlineRef.current, link = linkRef.current;
     if (!o || !link || !st) return;
-    link.send("sync", { gid: o.gid, mode: st.mode || o.mode, names: namesRef.current, first: firstRef.current, gameNo: gameNo.current, st, v: NET_VERSION });
+    link.send("sync", { gid: o.gid, mode: st.mode || o.mode, names: namesRef.current, first: firstRef.current, gameNo: gameNo.current, st, v: NET_VERSION, cues: cuesOut(), k: cryptoRef.current?.pub });
   };
   const onNet = (tp: string, d: any) => {
     const o = onlineRef.current, link = linkRef.current;
     if (!o || !link || tp === "specsync") return;
     if ((tp === "join" || tp === "hello") && o.role === "host") peerPriv.current = !!d?.priv;
+    if ((tp === "join" || tp === "hello") && d?.c) setPeerCue(d.c);
+    if (d && typeof d.k === "string") cryptoRef.current?.setPeer(d.k);
     if (tp === "join" && o.role === "host") {
       if (d?.v !== NET_VERSION) { link.send("badver", {}); return; }
       peerNameRef.current = String(d?.name || "").slice(0, 14);
@@ -557,12 +596,28 @@ export default function App() {
     else if (tp === "full" && o.role === "guest") setOnline((x) => x && { ...x, status: "full" });
     else if (tp === "badver") setOnline((x) => x && { ...x, status: "badver" });
     else if (tp === "emo") showEmote(o.role === "host" ? 1 : 0, Number(d?.i) || 0);
-    else if (tp === "chat") addChat(o.role === "host" ? 1 : 0, peerNameRef.current || t(o.role === "host" ? "p2" : "p1"), d, false);
+    else if (tp === "chat") { const m = cryptoRef.current?.dec(d?.e); if (m) addChat(o.role === "host" ? 1 : 0, peerNameRef.current || t(o.role === "host" ? "p2" : "p1"), m, false); }
     else if (tp === "viewers") setViewers(Number(d?.n) || 0);
+    else if (tp === "cue") setPeerCue(d?.c);
     else engineRef.current?.netMessage(tp, d);
   };
   const onNetRef = useRef(onNet);
   onNetRef.current = onNet;
+  /** stik kedua pemain untuk dikirim (sisi kita selalu stik terbaru) */
+  const cuesOut = () => {
+    const o = onlineRef.current, arr = [...cuesRef.current];
+    if (o && o.role !== "spectator") arr[o.role === "host" ? 0 : 1] = myCue();
+    return [arr[0] || "classic", arr[1] || "classic"];
+  };
+  // ganti stik di tengah pertandingan: lawan & penonton ikut melihat stik baru
+  useEffect(() => {
+    const o = onlineRef.current, link = linkRef.current;
+    if (!o || !link || o.role === "spectator" || o.status !== "playing") return;
+    const i = o.role === "host" ? 0 : 1;
+    if (cuesRef.current[i] === settings.cue) return;
+    const arr = [...cuesRef.current]; arr[i] = settings.cue; cuesRef.current = arr;
+    link.send("cue", { c: settings.cue });
+  }, [settings.cue]);
   /* ---- Daftar live & jumlah penonton (dikelola host) ---- */
   const specSeen = useRef(new Map<string, number>());
   const liveT0 = useRef(0);
@@ -608,6 +663,7 @@ export default function App() {
     gameNo.current = resume ? resume.gameNo : 0;
     peerNameRef.current = resume ? resume.peerName : "";
     namesRef.current = resume ? resume.names : []; firstRef.current = resume ? resume.first : 0;
+    cryptoRef.current = new ChatCrypto(code);
     const link = new Link(code, role, {
       onMessage: (tp, d) => onNetRef.current(tp, d),
       // penonton baru minta status meja: host kirim gambaran lengkap (tidak andal, diulang sampai penonton tersinkron)
@@ -617,7 +673,7 @@ export default function App() {
         let m: any = null; try { m = JSON.parse(raw); } catch { /* abaikan */ }
         if (m && typeof m.i === "string") { specSeen.current.set(m.i.slice(0, 16), Date.now()); countViewers(); }
         if (m?.s) return; // penonton ini sudah tersinkron, hanya kabar "masih menonton"
-        link.send("specsync", { gid: oo.gid, mode: oo.mode, names: namesRef.current, first: firstRef.current, st: e.netSyncState(), v: NET_VERSION }, false);
+        link.send("specsync", { gid: oo.gid, mode: oo.mode, names: namesRef.current, first: firstRef.current, st: e.netSyncState(), v: NET_VERSION, cues: cuesOut() }, false);
       },
       onStatus: (st) => {
         const was = onlineRef.current?.peer;
@@ -628,7 +684,7 @@ export default function App() {
         // lawan kembali setelah putus: cocokkan status game (yang versinya lebih baru / host jadi acuan)
         const e = engineRef.current, oo = onlineRef.current;
         if (st.peer && was === false && e?.netActive() && oo?.gid) {
-          link.send("hello", { gid: oo.gid, ver: e.netSyncState().ver || 0, active: true, name: myName(oo.role as Role), v: NET_VERSION, priv: !settingsRef.current.listed });
+          link.send("hello", { gid: oo.gid, ver: e.netSyncState().ver || 0, active: true, name: myName(oo.role as Role), v: NET_VERSION, priv: !settingsRef.current.listed, c: myCue(), k: cryptoRef.current?.pub });
         }
       },
     });
@@ -639,8 +695,8 @@ export default function App() {
     setOnline(o);
     if (resume) {
       try { localStorage.setItem(SESSION_KEY, JSON.stringify(resume)); } catch { /* abaikan */ }
-      link.send("hello", { gid: resume.gid, ver: resume.st?.ver || 0, active: false, name: myName(role), v: NET_VERSION, priv: !settingsRef.current.listed });
-    } else if (role === "guest") link.send("join", { name: myName("guest"), v: NET_VERSION, priv: !settingsRef.current.listed });
+      link.send("hello", { gid: resume.gid, ver: resume.st?.ver || 0, active: false, name: myName(role), v: NET_VERSION, priv: !settingsRef.current.listed, c: myCue(), k: cryptoRef.current?.pub });
+    } else if (role === "guest") link.send("join", { name: myName("guest"), v: NET_VERSION, priv: !settingsRef.current.listed, c: myCue(), k: cryptoRef.current?.pub });
   };
   /* ---- Main cepat (matchmaking) ---- */
   const [mm, setMm] = useState<{ mode: string; n: number; server: boolean } | null>(null);
@@ -654,6 +710,7 @@ export default function App() {
       onMatch: (r) => { mmRef.current = null; setMm(null); openRoom(r.role, r.code, mode, undefined, r.oppName || "", r.oppRating); },
       onCount: (n, server) => setMm((x) => x && { ...x, n, server }),
     });
+    mmRef.current.blocked = new Set(social.blocked.map((b) => b.u));
   };
   useEffect(() => () => { mmRef.current?.close(); }, []);
   /* ---- Mode penonton ---- */
@@ -665,8 +722,9 @@ export default function App() {
     specGid.current = d.gid || "";
     namesRef.current = d.names || [];
     const dummy = { send() { /* penonton tidak mengirim apa pun */ }, close() { /* - */ } };
+    const cues = Array.isArray(d.cues) ? d.cues.slice(0, 2).map(cleanCue) : [];
     e.audio();
-    e.newGame(d.mode, { net: { link: dummy, me: -1, names: d.names, first: d.first || 0, snap: st ? { b: st.b } : d.snap } } as any);
+    e.newGame(d.mode, { net: { link: dummy, me: -1, names: d.names, first: d.first || 0, cues, snap: st ? { b: st.b } : d.snap } } as any);
     if (st) e.netApplySync(st);
     setOnline((x) => x && { ...x, mode: d.mode, status: "playing", gid: d.gid });
     setActive(true); setOver(null); setMenu(false); setCamOpen(false);
@@ -688,6 +746,7 @@ export default function App() {
         else if (tp === "sync") { if (e.netActive() && specGid.current === d?.gid) e.netApplySync(d.st); else specStart(d, d?.st); }
         else if (tp === "emo") showEmote(from, Number(d?.i) || 0);
         else if (tp === "chat") return; // chat hanya untuk kedua pemain, penonton tidak ikut membaca
+        else if (tp === "cue") { const id = cleanCue(d?.c); if (id) engineRef.current?.setPlayerCue(from, id); }
         else if (tp === "viewers") setViewers(Number(d?.n) || 0);
         else if (["hello", "join", "needsync", "again", "full", "badver"].includes(tp)) return;
         else (e.netMessage as unknown as (t: string, d: unknown, f: number) => void)(tp, d, from);
@@ -907,8 +966,10 @@ export default function App() {
     if (!o || !link || o.role === "spectator" || Date.now() - chatT.current < 900) return;
     const payload = d.q ? { q: d.q } : { m: cleanChat(d.m) };
     if (!payload.q && !payload.m) return;
+    const enc = cryptoRef.current?.enc(payload);
+    if (!enc) { toast("🔒 " + t("chatWait")); return; }
     chatT.current = Date.now();
-    link.send("chat", payload);
+    link.send("chat", { e: enc });
     addChat(o.role === "host" ? 0 : 1, myName(o.role), payload, true);
     if (!d.q) setChatDraft("");
   };
@@ -926,14 +987,91 @@ export default function App() {
     return () => { clearTimeout(tm); stop(); };
   }, [liveOn]);
 
+  /* ---------------- Sosial: teman, undangan, blokir, peringkat ---------------- */
+  const [socRev, setSocRev] = useState(0);
+  useEffect(() => social.on(() => setSocRev((n) => n + 1)), []);
+  void socRev;
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const [rankOpen, setRankOpen] = useState(false);
+  const [invite, setInvite] = useState<Invite | null>(null);
+  const [seasonMsg, setSeasonMsg] = useState<{ reward: number; tier: string } | null>(null);
+  // mulai setelah nickname ada; ganti nickname → status ikut diperbarui
+  useEffect(() => {
+    const nm = (settings.name || "").trim();
+    if (!nm || needNick) return;
+    social.setRating(store.profile.rating);
+    social.start(nm.slice(0, 14));
+    social.setName(nm.slice(0, 14));
+  }, [settings.name, needNick]);
+  // musim peringkat bulanan
+  useEffect(() => {
+    const r = store.seasonCheck(seasonId());
+    if (r && r.reward) { setCoins(store.profile.coins); setSeasonMsg({ reward: r.reward, tier: r.tier }); }
+    if (store.profile.sWL.w + store.profile.sWL.l > 0 && settingsRef.current.name) postRank(store.profile.season, { n: settingsRef.current.name.slice(0, 14), r: store.profile.rating, w: store.profile.sWL.w, l: store.profile.sWL.l });
+  }, []);
+  // status: sedang main online = sibuk
+  useEffect(() => { social.setStatus(online && online.role !== "spectator" && online.status === "playing" ? "play" : "on", online?.mode || ""); }, [online?.status, online?.role, online?.mode]);
+  // undangan masuk & balasan
+  const inviteRef = useRef<{ u: string; code: string } | null>(null);
+  useEffect(() => {
+    social.onInvite = (inv) => {
+      const o = onlineRef.current;
+      if (o && o.role !== "spectator" && o.status === "playing") { social.replyInvite(inv, false, true); return; }
+      setInvite(inv); engineRef.current?.ui();
+    };
+    social.onInviteReply = (p, ok, busy) => {
+      const w = inviteRef.current;
+      if (!w || w.u !== p.u) return;
+      if (!ok) { toast(busy ? t("invBusy", { name: p.n }) : t("invNo", { name: p.n })); inviteRef.current = null; }
+    };
+    social.onFriendAdded = (p) => toast("👥 " + t("frAdded"), p.n);
+    return () => { social.onInvite = null; social.onInviteReply = null; social.onFriendAdded = null; };
+  });
+  useEffect(() => { if (!invite) return; const tm = window.setTimeout(() => setInvite(null), 45000); return () => clearTimeout(tm); }, [invite]);
+  const sendInvite = (p: Person) => {
+    const code = newRoomCode();
+    goFullscreen(); openRoom("host", code, onMode);
+    social.invite(p, code, onMode);
+    inviteRef.current = { u: p.u, code };
+    setFriendsOpen(false); setMenu(true);
+    toast("📨 " + t("invSent", { name: p.n }));
+  };
+  const acceptInvite = () => {
+    if (!invite) return;
+    social.replyInvite(invite, true);
+    const inv = invite; setInvite(null);
+    goFullscreen(); openRoom("guest", inv.code, inv.mode);
+  };
+  // lawan saat ini (untuk tambah teman / blokir / lapor)
+  const peerPerson = (): Person | null => {
+    const u = linkRef.current?.peerU || "";
+    return u ? { u, n: peerNameRef.current || "?" } : null;
+  };
+  const [peerReported, setPeerReported] = useState(false);
+  const [plMenu, setPlMenu] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  // lawan baru: diblokir → chat dibisukan; banyak dilaporkan → chat disembunyikan otomatis
+  const lastPeerU = useRef("");
+  useEffect(() => {
+    if (!online || online.role === "spectator" || !online.peer) return;
+    const u = linkRef.current?.peerU || "";
+    if (!u || u === lastPeerU.current) return;
+    lastPeerU.current = u; setPeerReported(false);
+    if (social.isBlocked(u)) setChatMuted(true);
+    reportCount(u).then((n) => { if (n >= REPORT_HIDE && linkRef.current?.peerU === u) { setPeerReported(true); setChatMuted(true); } });
+  }, [online?.peer, online?.role]);
+
   /* ---------------- Toast pencapaian / naik level ---------------- */
   const [toasts, setToasts] = useState<{ id: number; title: string; sub: string }[]>([]);
+  const [coins, setCoins] = useState(store.profile.coins);
   useEffect(() => {
     store.onProgress((ev) => {
       const tt = (k: string, p?: Record<string, string | number>) => translate(settingsRef.current.lang, k as Key, p);
+      setCoins(store.profile.coins);
       const item = ev.type === "ach"
-        ? { id: Math.random(), title: tt("achNew"), sub: `${tt("ach_" + ev.id)} · ${tt("achd_" + ev.id)}` }
-        : { id: Math.random(), title: tt("levelUp", { n: ev.lv }), sub: "" };
+        ? { id: Math.random(), title: tt("achNew"), sub: `${tt("ach_" + ev.id)} · ${tt("achd_" + ev.id)} · +100 🪙` }
+        : ev.type === "coins" ? { id: Math.random(), title: `+${ev.n} 🪙`, sub: tt("coinsGot") }
+        : { id: Math.random(), title: tt("levelUp", { n: ev.lv }), sub: `+150 🪙` };
       setToasts((x) => [...x.slice(-2), item]);
       setTimeout(() => setToasts((x) => x.filter((y) => y.id !== item.id)), 3600);
     });
@@ -980,8 +1118,29 @@ export default function App() {
 
   /* ---------------- Konten tiap tab ---------------- */
   const inputCls = "w-full rounded-xl border border-white/12 bg-black/35 px-3 py-2 text-[15px] text-ivory placeholder:text-white/30 outline-none focus:border-gold/70 [-webkit-user-select:text] [user-select:text]";
+  const seasonLabel = (() => {
+    const [y, m] = (store.profile.season || seasonId()).split("-").map(Number);
+    try { return new Intl.DateTimeFormat(settings.lang, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 15))); } catch { return `${m}/${y}`; }
+  })();
   const onlinePanel = (
     <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-2 gap-2">
+        <button onClick={click(() => setFriendsOpen(true))} className="relative flex cursor-pointer items-center gap-2 rounded-2xl border border-white/[.08] bg-white/[.04] px-3 py-2 text-left transition hover:border-gold/40 touch-manipulation">
+          <span className="text-[20px] leading-none">👥</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-display text-[14.5px] font-semibold text-ivory">{t("frTitle")}</span>
+            <span className="block truncate text-[11px] text-mute">{t("frOnlineN", { n: social.friends.filter((f) => social.online(f.u)).length, m: social.friends.length })}</span>
+          </span>
+          {social.inReq.length > 0 && <span className="grid h-[19px] min-w-[19px] place-items-center rounded-full bg-[#e5483b] px-1 text-[11px] font-bold text-white">{social.inReq.length}</span>}
+        </button>
+        <button onClick={click(() => setRankOpen(true))} className="flex cursor-pointer items-center gap-2 rounded-2xl border border-white/[.08] bg-white/[.04] px-3 py-2 text-left transition hover:border-gold/40 touch-manipulation">
+          <span className="text-[20px] leading-none">🏆</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-display text-[14.5px] font-semibold text-ivory">{t("rkTitle")}</span>
+            <span className="block truncate text-[11px] text-mute">{seasonLabel}</span>
+          </span>
+        </button>
+      </div>
       <div className="grid gap-2.5 min-[600px]:grid-cols-[1fr_1.4fr]">
         <div>
           <FieldLabel>{t("onName")}</FieldLabel>
@@ -1334,6 +1493,48 @@ export default function App() {
     );
   })();
 
+  /* ---------------- Sorotan pukulan ---------------- */
+  const [hls, setHls] = useState<HlMeta[]>(() => listHighlights());
+  const hlRef = useRef<(h: any) => void>(() => {});
+  hlRef.current = (h) => {
+    addHighlight(h.rec, h.kind, h.n, h.mode, h.rules).then((m) => {
+      if (!m) return;
+      setHls(listHighlights());
+      toast("🎬 " + t("hlSaved"), td("hl_" + m.kind, { n: m.n }));
+    });
+  };
+  const HL_ICON: Record<string, string> = { multi: "💥", bank: "↩️", combo: "🔗", jump: "🦘", masse: "🌀" };
+  const playHl = async (id: string) => {
+    const r = await getHighlight(id), e = engineRef.current;
+    if (!r || !e) { toast(t("hlGone")); return; }
+    leaveOnline(); setMenu(false); setActive(true); setOver(null);
+    if (!e.playHighlight(r, () => setMenu(true))) { toast(t("hlGone")); setMenu(true); }
+  };
+  const hlSection = (
+    <div className="flex flex-col gap-1.5 rounded-2xl border border-white/[.07] bg-black/25 p-2.5">
+      <div className="flex items-center gap-2">
+        <div className="flex-1 font-display text-[15px] font-semibold text-ivory">🎬 {t("hlTitle")}</div>
+        <span className="text-[11px] text-mute">{hls.length}/24</span>
+      </div>
+      {hls.length === 0 ? <p className="text-[11.5px] text-mute">{t("hlEmpty")}</p> : (
+        <div className="flex max-h-[260px] flex-col gap-1 overflow-y-auto">
+          {hls.map((h) => (
+            <div key={h.id} className="flex items-center gap-2 rounded-xl bg-white/[.04] px-2.5 py-1.5">
+              <span className="text-[18px] leading-none">{HL_ICON[h.kind] || "🎱"}</span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-semibold text-ivory">{td("hl_" + h.kind, { n: h.n })}</div>
+                <div className="truncate text-[10.5px] text-mute">{td("m_" + h.mode)} · {new Date(h.t).toLocaleDateString(settings.lang, { day: "numeric", month: "short" })}</div>
+              </div>
+              <button className={pillGold} onClick={click(() => playHl(h.id))}>▶ {t("hlPlay")}</button>
+              <button aria-label={t("hlDel")} className="btn-ghost cursor-pointer rounded-full px-2 py-1 text-[12px]" onClick={click(() => { removeHighlight(h.id).then(() => setHls(listHighlights())); })}>🗑</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="text-[10.5px] text-mute">{t("hlNote")}</p>
+    </div>
+  );
+
   const statsView = (() => {
     const p = store.profile, tt = p.totals;
     const win = tt.wins + tt.losses ? Math.round((tt.wins / (tt.wins + tt.losses)) * 100) + "%" : "–";
@@ -1428,18 +1629,278 @@ export default function App() {
             </ul>
           </div>
         )}
+        {hlSection}
         <p className="text-[10px] text-white/40">{t("stNote")}</p>
       </div>
     );
   })();
 
+  /* ---------------- Panel teman & papan peringkat ---------------- */
+  const TIER_ICON: Record<string, string> = { bronze: "🥉", silver: "🥈", gold: "🥇", platinum: "💠", diamond: "💎" };
+  const [frQ, setFrQ] = useState("");
+  const [frRes, setFrRes] = useState<Person[] | null>(null);
+  const [frBusy, setFrBusy] = useState(false);
+  const [frMenu, setFrMenu] = useState("");
+  const doSearch = async () => {
+    const q = frQ.trim(); if (q.length < 2) return;
+    setFrBusy(true); setFrRes(null);
+    const r = await searchPlayers(q); setFrRes(r); setFrBusy(false);
+  };
+  const statusOf = (u: string) => {
+    const p = social.online(u);
+    return !p ? { dot: "bg-white/25", txt: t("frOffline"), on: false, play: false }
+      : p.s === "play" ? { dot: "bg-[#f2b33d]", txt: t("frPlaying", { mode: td("m_" + (p.m || "8ball")) }), on: true, play: true }
+      : { dot: "bg-[#3ddc84]", txt: t("frOnline"), on: true, play: false };
+  };
+  const smallBtn = "cursor-pointer rounded-full px-2.5 py-1 text-[11.5px] font-bold touch-manipulation active:scale-95";
+  const friendsModal = friendsOpen && (
+    <div className="fixed inset-0 z-[72] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={t("frTitle")} onClick={() => setFriendsOpen(false)}>
+      <div className="glass rise relative flex max-h-[94dvh] w-full max-w-[480px] flex-col gap-2 rounded-[22px] px-4 pb-3 pt-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2">
+          <div className="flex-1 font-display text-[19px] font-semibold text-gold-hi">👥 {t("frTitle")}</div>
+          <span className={`h-2 w-2 rounded-full ${social.server ? "bg-[#3ddc84]" : "bg-[#e5483b]"}`} title={social.server ? "online" : "offline"} />
+          <button aria-label={"✕ " + t("frTitle")} onClick={click(() => setFriendsOpen(false))} className="btn-ghost cursor-pointer rounded-full px-2.5 py-1 text-[13px]">✕</button>
+        </div>
+        <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); doSearch(); }}>
+          <input className={`${inputCls} !py-1.5 !text-[14px]`} value={frQ} maxLength={14} placeholder={t("frSearchPh")} autoComplete="off" enterKeyHint="search" onChange={(e) => setFrQ(e.target.value)} />
+          <button type="submit" disabled={frQ.trim().length < 2 || frBusy} className={`${pillGold} !h-auto shrink-0 disabled:opacity-40`}>{frBusy ? "…" : "🔍 " + t("frSearch")}</button>
+        </form>
+        <div className="scroll-fade flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-0.5">
+          {(frBusy || frRes) && (
+            <div className="flex flex-col gap-1 rounded-2xl bg-black/25 p-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-mute">{t("frResults")}</div>
+              {frBusy ? <p className="text-[12px] text-mute">{t("frSearching")}</p>
+                : !frRes!.length ? <p className="text-[12px] text-mute">{t("frNone")}</p>
+                : frRes!.map((p) => (
+                  <div key={p.u} className="flex items-center gap-2 rounded-xl bg-white/[.04] px-2.5 py-1.5">
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ivory">{p.n}</span>
+                    {social.isFriend(p.u) ? <span className="text-[11.5px] font-semibold text-[#3ddc84]">✓ {t("frIsFriend")}</span>
+                      : social.isBlocked(p.u) ? <span className="text-[11.5px] text-[#f3b3ad]">🚫 {t("frBlockedTag")}</span>
+                      : social.outReq.some((x) => x.u === p.u) ? <span className="text-[11.5px] text-mute">⏳ {t("frPending")}</span>
+                      : <button className={`${smallBtn} btn-gold`} onClick={click(() => social.request(p))}>+ {t("frAdd")}</button>}
+                  </div>
+                ))}
+            </div>
+          )}
+          {social.inReq.length > 0 && (
+            <div className="flex flex-col gap-1 rounded-2xl border border-gold/30 bg-gold/[.07] p-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-gold">{t("frRequests")} · {social.inReq.length}</div>
+              {social.inReq.map((p) => (
+                <div key={p.u} className="flex items-center gap-2 rounded-xl bg-black/25 px-2.5 py-1.5">
+                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ivory">{p.n}</span>
+                  <button className={`${smallBtn} btn-gold`} onClick={click(() => social.accept(p))}>✓ {t("frAccept")}</button>
+                  <button className={`${smallBtn} btn-ghost`} aria-label={t("frDecline")} onClick={click(() => social.decline(p))}>✕</button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-col gap-1 rounded-2xl bg-black/25 p-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-mute">{t("frList")} · {social.friends.length}</div>
+            {social.friends.length === 0 ? <p className="text-[12px] text-mute">{t("frEmpty")}</p>
+              : [...social.friends].sort((a, b) => Number(statusOf(b.u).on) - Number(statusOf(a.u).on) || a.n.localeCompare(b.n)).map((p) => {
+                const st = statusOf(p.u);
+                return (
+                  <div key={p.u} className="flex flex-col rounded-xl bg-white/[.04] px-2.5 py-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${st.dot}`} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13.5px] font-semibold text-ivory">{p.n}</div>
+                        <div className="truncate text-[11px] text-mute">{st.txt}{social.online(p.u)?.r ? ` · ${TIER_ICON[store.tierOf(social.online(p.u)!.r)]} ${social.online(p.u)!.r}` : ""}</div>
+                      </div>
+                      {st.on && !st.play && <button className={`${smallBtn} btn-gold`} onClick={click(() => sendInvite(p))}>🎱 {t("frInvite")}</button>}
+                      <button className={`${smallBtn} btn-ghost`} aria-label="⋯" onClick={click(() => setFrMenu(frMenu === p.u ? "" : p.u))}>⋯</button>
+                    </div>
+                    {frMenu === p.u && (
+                      <div className="mt-1.5 flex flex-wrap justify-end gap-1.5">
+                        <button className={`${smallBtn} btn-ghost`} onClick={click(() => { social.removeFriend(p.u); setFrMenu(""); })}>{t("frRemove")}</button>
+                        <button className={`${smallBtn} bg-[#c0392b]/80 text-white`} onClick={click(() => { social.block(p); setFrMenu(""); toast("🚫 " + t("blkDone", { name: p.n })); })}>🚫 {t("blkBtn")}</button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            <p className="text-[10.5px] text-mute">{t("frInviteNote", { mode: td("m_" + onMode) })}</p>
+          </div>
+          {social.outReq.length > 0 && (
+            <div className="flex flex-col gap-1 rounded-2xl bg-black/25 p-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-mute">{t("frSent")}</div>
+              {social.outReq.map((p) => (
+                <div key={p.u} className="flex items-center gap-2 px-1 py-0.5">
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-ivory/85">⏳ {p.n}</span>
+                  <button className={`${smallBtn} btn-ghost`} onClick={click(() => social.cancelRequest(p))}>{t("frCancel")}</button>
+                </div>
+              ))}
+            </div>
+          )}
+          {social.blocked.length > 0 && (
+            <details className="rounded-2xl bg-black/25 p-2">
+              <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-wider text-mute">🚫 {t("blkList")} · {social.blocked.length}</summary>
+              {social.blocked.map((p) => (
+                <div key={p.u} className="mt-1 flex items-center gap-2 px-1">
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-ivory/75">{p.n}</span>
+                  <button className={`${smallBtn} btn-ghost`} onClick={click(() => social.unblock(p.u))}>{t("blkUndo")}</button>
+                </div>
+              ))}
+            </details>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+  const [ranks, setRanks] = useState<{ list: RankEntry[]; server: boolean } | null>(null);
+  useEffect(() => {
+    if (!rankOpen) return;
+    setRanks(null);
+    let live = true;
+    fetchRanks(store.profile.season || seasonId()).then((r) => { if (live) setRanks(r); });
+    return () => { live = false; };
+  }, [rankOpen]);
+  const rankModal = rankOpen && (() => {
+    const me = myDeviceId();
+    const list = ranks?.list || [];
+    const pos = list.findIndex((r) => r.u === me);
+    const sw = store.profile.sWL;
+    return (
+      <div className="fixed inset-0 z-[72] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={t("rkTitle")} onClick={() => setRankOpen(false)}>
+        <div className="glass rise relative flex max-h-[94dvh] w-full max-w-[480px] flex-col gap-2 rounded-[22px] px-4 pb-3 pt-4" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="font-display text-[19px] font-semibold text-gold-hi">🏆 {t("rkTitle")}</div>
+              <div className="text-[11.5px] text-mute">{t("rkSeason", { s: seasonLabel })}</div>
+            </div>
+            <button aria-label={"✕ " + t("rkTitle")} onClick={click(() => setRankOpen(false))} className="btn-ghost cursor-pointer rounded-full px-2.5 py-1 text-[13px]">✕</button>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[.07] px-3 py-2">
+            <span className="text-[26px] leading-none">{TIER_ICON[store.tierOf()]}</span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[13.5px] font-semibold text-ivory">{td("tier_" + store.tierOf())} · {store.profile.rating}</div>
+              <div className="text-[11px] text-mute">{t("rkMine", { w: sw.w, l: sw.l })}</div>
+            </div>
+            <div className="text-right">
+              <div className="font-display text-[18px] font-bold text-gold-hi">{pos >= 0 ? "#" + (pos + 1) : "—"}</div>
+              <div className="text-[10px] text-mute">{pos >= 0 ? t("rkOf", { n: list.length }) : t("rkUnranked")}</div>
+            </div>
+          </div>
+          <div className="scroll-fade flex min-h-[120px] flex-1 flex-col gap-0.5 overflow-y-auto rounded-2xl bg-black/25 p-1.5">
+            {!ranks ? <p className="p-2 text-[12px] text-mute">{t("rkLoading")}</p>
+              : !list.length ? <p className="p-2 text-[12px] text-mute">{ranks.server ? t("rkEmpty") : t("liveOffline")}</p>
+              : list.slice(0, 100).map((r, i) => (
+                <div key={r.u} className={`flex items-center gap-2 rounded-xl px-2 py-1 ${r.u === me ? "bg-gold/[.15] ring-1 ring-gold/50" : i % 2 ? "bg-white/[.025]" : ""}`}>
+                  <span className={`w-7 text-center font-display text-[13px] font-bold ${i < 3 ? "text-gold-hi" : "text-ivory/60"}`}>{i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ivory">{r.n}</span>
+                  <span className="text-[11px] text-mute">{r.w}–{r.l}</span>
+                  <span className="w-[64px] text-right text-[12.5px] font-bold text-ivory">{TIER_ICON[store.tierOf(r.r)]} {r.r}</span>
+                </div>
+              ))}
+          </div>
+          <p className="text-[10.5px] leading-snug text-mute">{t("rkNote", { a: store.SEASON_REWARD.bronze, b: store.SEASON_REWARD.diamond })}</p>
+        </div>
+      </div>
+    );
+  })();
+
+  /* ---------------- Toko & kustomisasi ---------------- */
+  const [shopSel, setShopSel] = useState<{ k: ShopKind; id: string } | null>(null);
+  const [shopMsg, setShopMsg] = useState("");
+  const prevCache = useRef(new Map<string, string>());
+  const cuePrev = (id: string) => {
+    let u = prevCache.current.get(id);
+    if (!u) { try { u = cuePreviewUrl(cueById(id), 560, 30); } catch { u = ""; } prevCache.current.set(id, u); }
+    return u;
+  };
+  const inUse = (k: ShopKind, id: string) => (k === "cue" ? settings.cue : k === "cloth" ? settings.cloth : settings.balls) === id;
+  const useItem = (k: ShopKind, id: string) => upd(k === "cue" ? { cue: id } : k === "cloth" ? { cloth: id } : { balls: id });
+  const tapItem = (k: ShopKind, id: string) => { setShopSel({ k, id }); setShopMsg(""); if (store.itemUnlocked(k, id)) useItem(k, id); };
+  const buyItem = (k: ShopKind, id: string) => {
+    const pr = store.priceOf(k, id);
+    if (store.buy(itemKey(k, id), pr)) { setCoins(store.profile.coins); useItem(k, id); setShopMsg(""); toast(t("shopBought"), `${td(k + "_" + id)} · -${pr} 🪙`); }
+    else setShopMsg(t("shopNeed", { n: pr - store.profile.coins }));
+  };
+  const itemTag = (k: ShopKind, id: string, price?: number) => (store.itemUnlocked(k, id) || !price ? undefined : `🪙${price >= 1000 ? (price / 1000).toFixed(price % 1000 ? 1 : 0) + "k" : price}`);
+  const shopDetail = (() => {
+    if (!shopSel) return null;
+    const { k, id } = shopSel;
+    const it: any = k === "cue" ? cueById(id) : k === "cloth" ? clothById(id) : ballSetById(id);
+    const rar = (it.rarity || "common") as keyof typeof RARITY_COL, rc = RARITY_COL[rar];
+    const owned = store.itemUnlocked(k, id), price = store.priceOf(k, id), lock = k === "cue" ? store.CUE_LOCKS[id] : undefined;
+    return (
+      <div className="flex flex-col gap-1.5 rounded-2xl border p-2.5" style={{ borderColor: rc + "66", background: `linear-gradient(135deg, ${rc}1f, rgba(0,0,0,.25))` }}>
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-display text-[15.5px] font-semibold text-ivory">{td(k + "_" + id)}</div>
+            <div className="truncate text-[11.5px] font-semibold" style={{ color: rc }}>
+              {td("rar_" + rar)}{it.fx ? ` · ${FX_ICON[it.fx as keyof typeof FX_ICON]} ${td("fx_" + it.fx)}` : ""}{it.pattern && k === "cloth" ? ` · ✨ ${t("shopPattern")}` : ""}
+            </div>
+          </div>
+          {inUse(k, id) ? <span className="rounded-full bg-white/10 px-3 py-1 text-[12px] font-bold text-ivory/80">✓ {t("shopUsing")}</span>
+            : owned ? <button className={pillGold} onClick={click(() => useItem(k, id))}>{t("shopUse")}</button>
+            : <button className={`${pillGold} ${coins < price ? "opacity-60" : ""}`} onClick={click(() => buyItem(k, id))}>🪙 {price.toLocaleString()}</button>}
+          <button aria-label="✕" onClick={click(() => setShopSel(null))} className="btn-ghost cursor-pointer rounded-full px-2 py-0.5 text-[12px]">✕</button>
+        </div>
+        {k === "cue" && <img alt="" src={cuePrev(id)} className="h-[22px] w-full object-fill drop-shadow-[0_3px_6px_rgba(0,0,0,.6)]" />}
+        {k === "cloth" && <div className="h-9 w-full rounded-xl shadow-[inset_0_1px_0_rgba(255,255,255,.2)]" style={{ background: clothPalette(it).swatch }} />}
+        {k === "balls" && (
+          <div className="flex justify-between gap-1">
+            {it.cols.map((c: number[], i: number) => (
+              <span key={i} className="grid h-7 w-7 place-items-center rounded-full text-[10px] font-bold text-black shadow-[inset_-3px_-4px_6px_rgba(0,0,0,.35),inset_2px_2px_4px_rgba(255,255,255,.35)]" style={{ background: `rgb(${c.join(",")})` }}>
+                <span className="grid h-3.5 w-3.5 place-items-center rounded-full bg-[#f5f3ea] text-[8.5px] leading-none">{i + 1}</span>
+              </span>
+            ))}
+          </div>
+        )}
+        {!owned && lock && <p className="text-[11px] text-ivory/70">{lock.lv ? t("shopOrLv", { n: lock.lv }) : t("shopOrAch", { name: td("ach_" + lock.ach) })}</p>}
+        {shopMsg && <p className="text-[11px] text-[#f3b3ad]">{shopMsg}</p>}
+      </div>
+    );
+  })();
+  const loginSt = store.loginStatus();
+  const claimDaily = () => {
+    const n = store.claimLogin();
+    if (n) { setCoins(store.profile.coins); toast(`+${n} 🪙`, t("dailyGot", { n: store.profile.login.streak })); }
+    setLoginOpen(false);
+  };
+
   const customView = (
     <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2 rounded-2xl border border-gold/25 bg-black/30 px-3 py-2">
+        <span className="text-[20px] leading-none">🪙</span>
+        <span className="font-display text-[18px] font-bold text-gold-hi">{coins.toLocaleString()}</span>
+        <span className="text-[11.5px] text-mute">{t("coins")}</span>
+        {loginSt && <button className={`${pillGold} ml-auto`} onClick={click(() => setLoginOpen(true))}>🎁 {t("dailyBtn")}</button>}
+      </div>
+      <p className="-mt-1.5 text-[10.5px] leading-snug text-mute">{t("coinHow")}</p>
+      {shopDetail && <div className="sticky top-0 z-[2] rounded-2xl bg-[rgba(12,16,14,.96)]">{shopDetail}</div>}
+      <div>
+        <FieldLabel>{t("cuCue")}</FieldLabel>
+        <div role="radiogroup" className="flex flex-wrap gap-1.5">
+          {CUES.map((c) => (
+            <Swatch
+              key={c.id} wide label={td("cue_" + c.id)} bg={cueSwatch(c)} on={settings.cue === c.id}
+              rarity={c.rarity ? RARITY_COL[c.rarity] : undefined} dim={!store.itemUnlocked("cue", c.id)}
+              tag={itemTag("cue", c.id, c.price) || (c.fx ? FX_ICON[c.fx] : undefined)}
+              onClick={click(() => tapItem("cue", c.id))}
+            />
+          ))}
+        </div>
+      </div>
       <div>
         <FieldLabel>{t("cuCloth")}</FieldLabel>
         <div role="radiogroup" className="flex flex-wrap gap-1.5">
           {CLOTHS.map((c) => (
-            <Swatch key={c.id} label={td("cloth_" + c.id)} bg={clothPalette(c).swatch} on={settings.cloth === c.id} onClick={click(() => upd({ cloth: c.id }))} />
+            <Swatch key={c.id} label={td("cloth_" + c.id)} bg={clothPalette(c).swatch} on={settings.cloth === c.id}
+              rarity={c.rarity ? RARITY_COL[c.rarity] : undefined} dim={!store.itemUnlocked("cloth", c.id)} tag={itemTag("cloth", c.id, c.price)}
+              onClick={click(() => tapItem("cloth", c.id))} />
+          ))}
+        </div>
+      </div>
+      <div>
+        <FieldLabel>{t("cuBalls")}</FieldLabel>
+        <div role="radiogroup" className="flex flex-wrap gap-1.5">
+          {BALLSETS.map((b) => (
+            <Swatch key={b.id} label={td("balls_" + b.id)} on={settings.balls === b.id}
+              bg={`linear-gradient(90deg, ${b.cols.slice(0, 7).map((c, i) => `rgb(${c.join(",")}) ${(i * 100) / 7}% ${((i + 1) * 100) / 7}%`).join(", ")})`}
+              rarity={b.rarity ? RARITY_COL[b.rarity] : undefined} dim={!store.itemUnlocked("balls", b.id)} tag={itemTag("balls", b.id, b.price)}
+              onClick={click(() => tapItem("balls", b.id))} />
           ))}
         </div>
       </div>
@@ -1448,22 +1909,6 @@ export default function App() {
         <div role="radiogroup" className="flex flex-wrap gap-1.5">
           {WOODS.map((c) => (
             <Swatch key={c.id} label={td("wood_" + c.id)} bg={woodSwatch(c)} on={settings.wood === c.id} onClick={click(() => upd({ wood: c.id }))} />
-          ))}
-        </div>
-      </div>
-      <div>
-        <FieldLabel>{t("cuCue")}{cueHint && <span className="ml-2 normal-case tracking-normal text-[#f3b3ad]">{cueHint}</span>}</FieldLabel>
-        <div role="radiogroup" className="flex flex-wrap gap-1.5">
-          {CUES.map((c) => (
-            <Swatch
-              key={c.id} wide label={td("cue_" + c.id)} bg={cueSwatch(c)} on={settings.cue === c.id}
-              locked={store.cueUnlocked(c.id) ? undefined : store.CUE_LOCKS[c.id]?.lv ? "Lv " + store.CUE_LOCKS[c.id].lv : td("ach_" + store.CUE_LOCKS[c.id]?.ach)}
-              onClick={click(() => {
-                if (store.cueUnlocked(c.id)) { upd({ cue: c.id }); setCueHint(""); return; }
-                const r = store.CUE_LOCKS[c.id];
-                setCueHint(r?.lv ? t("lockedLv", { n: r.lv }) : t("lockedAch", { name: td("ach_" + r?.ach) + " — " + td("achd_" + r?.ach) }));
-              })}
-            />
           ))}
         </div>
       </div>
@@ -1500,6 +1945,13 @@ export default function App() {
 
   const settingsView = (
     <div className="flex flex-col gap-3">
+      {!isApp && !standalone && (installEvt || isIOS) && (
+        <div className="flex items-center gap-2 rounded-2xl border border-gold/30 bg-gold/[.06] px-3 py-2">
+          <span className="text-[20px] leading-none">📲</span>
+          <p className="min-w-0 flex-1 text-[11.5px] leading-snug text-ivory/80">{installEvt ? t("pwaDesc") : t("pwaIos")}</p>
+          {installEvt && <button className={pillGold} onClick={click(doInstall)}>{t("pwaInstall")}</button>}
+        </div>
+      )}
       <div className="grid gap-3 min-[640px]:grid-cols-2">
       <div>
         <FieldLabel icon={<GlobeIcon className="text-[14px]" />}>{t("language")}</FieldLabel>
@@ -1644,6 +2096,11 @@ export default function App() {
     if (mm) { stopSearch(); return true; }
     if (emoOpen) { setEmoOpen(false); return true; }
     if (chatOpen) { setChatOpen(false); return true; }
+    if (friendsOpen) { setFriendsOpen(false); return true; }
+    if (rankOpen) { setRankOpen(false); return true; }
+    if (invite) { social.replyInvite(invite, false); setInvite(null); return true; }
+    if (seasonMsg) { setSeasonMsg(null); return true; }
+    if (loginOpen || (loginAuto && store.loginStatus() && menu && !active)) { setLoginOpen(false); setLoginAuto(false); return true; }
     if (camOpen) { setCamOpen(false); return true; }
     if (pending) { setPending(null); return true; }
     if (confirmReset) { setConfirmReset(false); return true; }
@@ -1714,7 +2171,8 @@ export default function App() {
           style={{ top: topBase, right: `calc(${rightPos} + 48px)`, maxHeight: `calc(100dvh - ${topBase} - 10px)` }}
         >
           <div className="flex shrink-0 items-center gap-1.5">
-            <div className="flex-1 font-display text-[14px] font-semibold text-ivory">💬 {t("chatBtn")}</div>
+            <div className="flex-1 font-display text-[14px] font-semibold text-ivory">💬 {t("chatBtn")} <span className="ml-1 align-middle text-[10px] font-normal text-[#8fd9b0]" title={t("chatE2e")}>{cryptoRef.current?.ready ? "🔒 " + t("chatE2e") : "…"}</span></div>
+            <button aria-label={t("plMenu")} title={t("plMenu")} onClick={click(() => setPlMenu((v) => !v))} className={`cursor-pointer rounded-full px-2 py-0.5 text-[13px] touch-manipulation ${plMenu ? "bg-white/20" : "btn-ghost"}`}>⚑</button>
             <button
               aria-label={chatMuted ? t("chatUnmute") : t("chatMute")} title={chatMuted ? t("chatUnmute") : t("chatMute")}
               onClick={click(() => setChatMuted((v) => !v))}
@@ -1741,6 +2199,33 @@ export default function App() {
                   </button>
                 ))}
               </div>
+          {plMenu && (() => {
+            const pp = peerPerson();
+            if (!pp) return <div className="text-[11px] text-mute">{t("plNoPeer")}</div>;
+            return (
+              <div className="flex flex-col gap-1.5 rounded-xl bg-black/35 p-2">
+                <div className="truncate text-[12px] font-semibold text-ivory">{pp.n}</div>
+                {!reportOpen ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {social.isFriend(pp.u) ? <span className="text-[11.5px] text-[#3ddc84]">✓ {t("frIsFriend")}</span>
+                      : social.outReq.some((x) => x.u === pp.u) ? <span className="text-[11.5px] text-mute">⏳ {t("frPending")}</span>
+                      : <button className="btn-gold cursor-pointer rounded-full px-2.5 py-1 text-[11.5px] font-bold" onClick={click(() => { social.request(pp); toast("👥 " + t("frReqSent", { name: pp.n })); })}>+ {t("frAdd")}</button>}
+                    {social.isBlocked(pp.u) ? <button className="btn-ghost cursor-pointer rounded-full px-2.5 py-1 text-[11.5px] font-bold" onClick={click(() => social.unblock(pp.u))}>{t("blkUndo")}</button>
+                      : <button className="cursor-pointer rounded-full bg-[#c0392b]/80 px-2.5 py-1 text-[11.5px] font-bold text-white" onClick={click(() => { social.block(pp); setChatMuted(true); toast("🚫 " + t("blkDone", { name: pp.n })); })}>🚫 {t("blkBtn")}</button>}
+                    <button className="btn-ghost cursor-pointer rounded-full px-2.5 py-1 text-[11.5px] font-bold" onClick={click(() => setReportOpen(true))}>⚑ {t("repBtn")}</button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {["abuse", "cheat", "name", "other"].map((w) => (
+                      <button key={w} className="btn-ghost cursor-pointer rounded-full px-2.5 py-1 text-[11.5px] font-semibold" onClick={click(() => { social.report(pp, w); setChatMuted(true); setReportOpen(false); setPlMenu(false); toast("⚑ " + t("repDone"), t("repDoneSub", { name: pp.n })); })}>{td("rep_" + w)}</button>
+                    ))}
+                    <button className="cursor-pointer px-1 text-[11.5px] text-mute" onClick={click(() => setReportOpen(false))}>✕</button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+          {peerReported && <div className="text-[11px] text-[#f3b3ad]">⚠️ {t("repHidden")}</div>}
           {chatMuted && <div className="text-[11px] text-[#f3b3ad]">🔇 {t("chatMuted")}</div>}
           <div className="flex min-h-[40px] flex-col gap-1 overflow-y-auto rounded-xl bg-black/30 p-1.5 [-webkit-user-select:text] [user-select:text]">
             {chatLog.length === 0 ? (
@@ -2184,6 +2669,8 @@ export default function App() {
                 <div className="font-display text-[15.5px] font-semibold text-ivory">🌐 {t("wcWeb")}</div>
                 <p className="flex-1 text-[11.5px] leading-snug text-ivory/75">{t("wcWebDesc")}</p>
                 <ActionButton variant="green" onClick={() => { engineRef.current?.audio(); chooseWeb(); goFullscreen(); }}>▶ {t("wcPlay")}</ActionButton>
+                {installEvt && <ActionButton variant="ghost" onClick={() => { doInstall(); }}>📲 {t("pwaInstall")}</ActionButton>}
+                {!installEvt && isIOS && !standalone && <p className="text-[11px] leading-snug text-[#8fd9b0]">📲 {t("pwaIos")}</p>}
               </div>
             </div>
             <label className="flex cursor-pointer items-center justify-center gap-2 text-[11.5px] text-ivory/70">
@@ -2194,6 +2681,60 @@ export default function App() {
         </div>
       )}
 
+      {friendsModal}
+      {rankModal}
+      {invite && !needNick && (
+        <div className="fixed inset-0 z-[78] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={t("invTitle")}>
+          <div className="glass rise relative flex w-full max-w-[400px] flex-col items-center gap-2 rounded-[22px] px-5 pb-4 pt-5 text-center">
+            <span className="gold-rule" />
+            <span className="text-[34px] leading-none">🎱</span>
+            <div className="font-display text-[19px] font-semibold text-gold-hi">{t("invTitle")}</div>
+            <div className="text-[13px] text-ivory/85">{t("invBody", { name: invite.n, mode: td("m_" + invite.mode) })}</div>
+            <div className="mt-1 flex w-full gap-2">
+              <ActionButton variant="ghost" onClick={click(() => { social.replyInvite(invite, false); setInvite(null); })}>{t("invDecline")}</ActionButton>
+              <ActionButton variant="gold" onClick={click(acceptInvite)}>{t("invAccept")}</ActionButton>
+            </div>
+          </div>
+        </div>
+      )}
+      {seasonMsg && !needNick && (
+        <div className="fixed inset-0 z-[73] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={t("seasonTitle")}>
+          <div className="glass rise relative flex w-full max-w-[400px] flex-col items-center gap-2 rounded-[22px] px-5 pb-4 pt-5 text-center">
+            <span className="gold-rule" />
+            <span className="text-[38px] leading-none">{TIER_ICON[seasonMsg.tier]}</span>
+            <div className="font-display text-[19px] font-semibold text-gold-hi">{t("seasonTitle")}</div>
+            <div className="text-[13px] text-ivory/85">{t("seasonBody", { tier: td("tier_" + seasonMsg.tier), n: seasonMsg.reward, r: store.profile.rating })}</div>
+            <ActionButton variant="gold" onClick={click(() => setSeasonMsg(null))}>{t("seasonOk")}</ActionButton>
+          </div>
+        </div>
+      )}
+      {(loginOpen || (loginAuto && loginSt && menu && !active)) && loginSt && !needNick && !newVer && !webChoice && (
+        <div className="fixed inset-0 z-[74] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={t("dailyTitle")}>
+          <div className="glass rise relative flex w-full max-w-[460px] flex-col gap-3 rounded-[22px] px-5 pb-4 pt-5">
+            <span className="gold-rule" />
+            <div className="text-center">
+              <div className="font-display text-[20px] font-semibold text-gold-hi">🎁 {t("dailyTitle")}</div>
+              <div className="text-[12px] text-ivory/75">{t("dailyBody", { n: loginSt.day })}</div>
+            </div>
+            <div className="grid grid-cols-7 gap-1">
+              {store.LOGIN_REWARDS.map((c, i) => {
+                const done = i < loginSt.day - 1, today = i === loginSt.day - 1;
+                return (
+                  <div key={i} className={`flex flex-col items-center gap-0.5 rounded-xl border px-0.5 py-1.5 text-center ${today ? "border-gold bg-gold/[.16] shadow-[0_0_14px_rgba(215,180,106,.35)]" : done ? "border-white/10 bg-white/[.06] opacity-60" : "border-white/[.07] bg-black/25"}`}>
+                    <span className="text-[9.5px] font-semibold text-mute">{t("dayN", { n: i + 1 })}</span>
+                    <span className="text-[16px] leading-none">{done ? "✅" : i === 6 ? "💰" : "🪙"}</span>
+                    <span className={`text-[11px] font-bold ${today ? "text-gold-hi" : "text-ivory/80"}`}>{c}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex gap-2">
+              <ActionButton variant="ghost" onClick={click(() => { setLoginOpen(false); setLoginAuto(false); })}>{t("updLater")}</ActionButton>
+              <ActionButton variant="gold" onClick={click(() => { claimDaily(); setLoginAuto(false); })}>{t("dailyClaim", { n: loginSt.coins })}</ActionButton>
+            </div>
+          </div>
+        </div>
+      )}
       {newVer && !needNick && (
         <div className="fixed inset-0 z-[75] grid place-items-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={t("updTitle")}>
           <div className="glass rise relative flex max-h-[92dvh] w-full max-w-[440px] flex-col gap-2 rounded-[22px] px-5 pb-4 pt-5">
