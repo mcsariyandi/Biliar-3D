@@ -384,7 +384,7 @@ export default function App() {
       settingsRef.current
     );
     engineRef.current = eng;
-    if (location.search.includes("debug")) { (window as any).__eng = eng; (window as any).__setMenu = setMenu; (window as any).__soc = { social, postRank, fetchRanks, store }; }
+    if (location.search.includes("debug")) { (window as any).__eng = eng; (window as any).__setMenu = setMenu; (window as any).__soc = { social, postRank, fetchRanks, store }; (window as any).__music = () => musicRef.current; (window as any).__musicAdd = addTracks; (window as any).__syncMusic = () => syncMusic(); }
     return () => {
       eng.destroy();
       engineRef.current = null;

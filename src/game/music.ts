@@ -48,6 +48,10 @@ export class Music {
   audio: HTMLAudioElement | null = null; url = ""; order: string[] = []; pos = 0;
   title = ""; onChange: ((s: { title: string; src: string }) => void) | null = null;
   noiseB: any = null;
+  /** naik setiap kali musik dihentikan: proses lama (yang masih menunggu file) tahu bahwa ia sudah tidak berlaku */
+  private gen = 0;
+  private paused = false;
+  private all = new Set<HTMLAudioElement>();
   /** ctx & out diambil dari Sfx (kanal musik terpisah) */
   attach(ctx: any, out: any) { this.ctx = ctx; this.out = out; }
   style(): string { return this.src === "auto" ? (this.neon ? "neon" : "lounge") : this.src; }
@@ -58,22 +62,30 @@ export class Music {
     if (o.src) this.src = o.src;
     if (o.neon != null) this.neon = o.neon;
     const after = this.on ? this.style() : "off";
-    if (before !== after) { this.stopAll(); if (this.on) await this.start(); }
+    if (!this.on) { this.stopAll(); return; } // dimatikan: selalu hentikan semua (juga sisa pemutar yang tertinggal)
+    if (before !== after) { this.stopAll(); await this.start(); }
   }
-  pause() { clearInterval(this.timer); this.timer = 0; this.audio?.pause(); }
-  resume() { if (!this.on) return; if (this.style() === "mine") this.audio?.play().catch(() => {}); else if (!this.timer) this.loop(); }
+  pause() { this.paused = true; clearInterval(this.timer); this.timer = 0; for (const a of this.all) a.pause(); }
+  resume() {
+    this.paused = false;
+    if (!this.on) return;
+    if (this.style() === "mine") this.audio?.play().catch(() => {}); else if (!this.timer && this.ctx) this.loop();
+  }
   stopAll() {
+    this.gen++;
     clearInterval(this.timer); this.timer = 0;
-    if (this.audio) { this.audio.pause(); this.audio.src = ""; this.audio = null; }
+    for (const a of this.all) { a.onended = a.onerror = null; a.pause(); a.removeAttribute("src"); try { a.load(); } catch { /* abaikan */ } }
+    this.all.clear(); this.audio = null;
     if (this.url) { URL.revokeObjectURL(this.url); this.url = ""; }
   }
   async start() {
-    const st = this.style();
+    const st = this.style(), g = this.gen;
     if (st === "mine") {
       const list = await listTracks();
+      if (g !== this.gen || !this.on) return; // dihentikan saat menunggu
       if (!list.length) { this.emit("", "mine"); return; }
       this.order = list.map((t) => t.id).sort(() => Math.random() - 0.5); this.pos = 0;
-      await this.playTrack();
+      await this.playTrack(g);
     } else {
       if (!this.ctx) return;
       this.nextT = this.ctx.currentTime + 0.1; this.i = 0;
@@ -82,19 +94,24 @@ export class Music {
     }
   }
   async next() {
-    if (this.style() === "mine" && this.order.length) { this.pos = (this.pos + 1) % this.order.length; await this.playTrack(); }
+    if (this.on && this.style() === "mine" && this.order.length) { this.pos = (this.pos + 1) % this.order.length; await this.playTrack(this.gen); }
   }
-  private async playTrack() {
+  private async playTrack(g: number) {
     const id = this.order[this.pos], blob = await getBlob(id), list = await listTracks();
+    // musik dimatikan / sumber diganti / lagu lain sudah mulai selama menunggu → jangan putar apa pun
+    if (g !== this.gen || !this.on || this.style() !== "mine") return;
     if (!blob) return;
-    if (this.audio) { this.audio.pause(); this.audio.src = ""; }
+    for (const old of this.all) { old.onended = old.onerror = null; old.pause(); old.removeAttribute("src"); }
+    this.all.clear();
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = URL.createObjectURL(blob);
-    const a = new Audio(this.url); a.volume = this.vol; this.audio = a;
-    a.onended = () => this.next();
-    a.onerror = () => this.next();
+    const a = new Audio(this.url); a.volume = this.vol; this.audio = a; this.all.add(a);
+    a.onended = () => { if (this.audio === a) this.next(); };
+    a.onerror = () => { if (this.audio === a) this.next(); };
     this.emit((list.find((t) => t.id === id) || { name: "" }).name, "mine");
+    if (this.paused) return; // aplikasi di latar belakang: diputar saat kembali
     try { await a.play(); } catch { /* menunggu gestur pengguna */ }
+    if (g !== this.gen || !this.on) { a.pause(); this.all.delete(a); } // dimatikan tepat saat mulai memutar
   }
   private emit(title: string, src: string) { this.title = title; this.onChange?.({ title, src }); }
   private loop() {

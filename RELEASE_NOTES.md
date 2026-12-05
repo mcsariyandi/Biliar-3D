@@ -1,6 +1,7 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- 🎵 **Perbaikan musik sendiri** — musik dari penyimpanan HP kadang tetap berbunyi setelah musik dimatikan (bila dimatikan saat lagu sedang dimuat atau saat berganti ke lagu berikutnya), dan tidak bisa dihentikan lagi. Sekarang mematikan musik selalu menghentikannya, dan tidak pernah ada dua lagu berbunyi bersamaan.
 - 🎬 **Sorotan lebih selektif** — hanya pukulan sah yang menguntungkan yang disimpan. Memasukkan bola lawan, mencampur bola penuh dan belang (termasuk saat meja masih terbuka), bola 8 yang masuk sebelum waktunya, bola terlarang di Trick Shot, dan foul di Snooker tidak lagi masuk sorotan.
 - 🪪 **Profil pemain** — menu baru **Profil** di samping:
   - **Foto profil** dari galeri, lengkap dengan pengatur posisi dan zoom, atau pilih **avatar bola** (1–15) bila tidak ingin memasang foto.
