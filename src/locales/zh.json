@@ -648,5 +648,16 @@
 "lbEmpty":"此类别还没有玩家。",
 "lbWinsN":"{n} 胜",
 "lbNote":"任何模式的胜利都计入：快速匹配和房间（对战玩家），对战电脑包括锦标赛和生涯。单机双人不计入。对战电脑的胜场从此版本开始记录。",
-"lbAllTime":"历史总榜"
+"lbAllTime":"历史总榜",
+"restartBtn":"重开",
+"cfRestartT":"重新开始？",
+"cfRestartB":"本局将停止，并以相同设置从头开始。结果不会被记录。",
+"cfRestartYes":"重新开始",
+"cfResignT":"认输？",
+"cfResignB":"你将输掉本局，并记为一场败局。",
+"cfResignOnline":"你将输掉本场比赛，对手获胜。",
+"cfResignYes":"认输",
+"cfEndT":"结束游戏？",
+"cfEndB":"本局将立即结束。",
+"cfEndYes":"结束"
 }

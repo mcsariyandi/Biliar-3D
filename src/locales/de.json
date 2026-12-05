@@ -648,5 +648,16 @@
 "lbEmpty":"Noch keine Spieler in dieser Kategorie.",
 "lbWinsN":"{n} Siege",
 "lbNote":"Siege in jedem Modus zählen: Schnelles Spiel & Räume (gegen Spieler) sowie gegen den Computer inkl. Turnier & Karriere. 2 Spieler an 1 Handy zählt nicht. Computer-Siege werden ab dieser Version gezählt.",
-"lbAllTime":"Gesamt"
+"lbAllTime":"Gesamt",
+"restartBtn":"Neustart",
+"cfRestartT":"Neu starten?",
+"cfRestartB":"Das Spiel wird abgebrochen und mit denselben Einstellungen neu gestartet. Das Ergebnis wird nicht gespeichert.",
+"cfRestartYes":"Ja, neu starten",
+"cfResignT":"Aufgeben?",
+"cfResignB":"Du verlierst dieses Spiel und es wird als Niederlage gezählt.",
+"cfResignOnline":"Du verlierst dieses Match und dein Gegner gewinnt.",
+"cfResignYes":"Ja, aufgeben",
+"cfEndT":"Spiel beenden?",
+"cfEndB":"Das Spiel wird jetzt beendet.",
+"cfEndYes":"Ja, beenden"
 }

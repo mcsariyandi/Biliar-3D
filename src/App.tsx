@@ -196,6 +196,7 @@ export default function App() {
   const [joinCode, setJoinCode] = useState(roomParam);
   const [copied, setCopied] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [confirmAct, setConfirmAct] = useState<"resign" | "restart" | null>(null);
   const [loginAuto, setLoginAuto] = useState(true); // muncul sekali saat aplikasi dibuka bila hadiah hari ini belum diambil
   const [st, setSt] = useState<UiState | null>(null);
   const [camOpen, setCamOpen] = useState(false);
@@ -2167,6 +2168,7 @@ export default function App() {
     if (rec) { stopRec(); return true; }
     if (mm) { stopSearch(); return true; }
     if (emoOpen) { setEmoOpen(false); return true; }
+    if (confirmAct) { setConfirmAct(null); return true; }
     if (chatOpen) { setChatOpen(false); return true; }
     if (friendsOpen) { setFriendsOpen(false); return true; }
     if (rankOpen) { setRankOpen(false); return true; }
@@ -2504,15 +2506,16 @@ export default function App() {
                       ) : st?.rules === "editor" ? (
                         <button className={pillGhost} onClick={click(edExit)}>{t("edExit")}</button>
                       ) : (
-                        <button
-                          className={pillGhost}
-                          onClick={click(() => {
-                            engineRef.current?.resign();
-                            if (st?.rules === "practice") { setActive(false); setView("home"); }
-                          })}
-                        >
-                          {solo ? t("endGame") : t("resign")}
-                        </button>
+                        <>
+                          <button className={pillGhost} onClick={click(() => setConfirmAct("resign"))}>
+                            {solo ? t("endGame") : t("resign")}
+                          </button>
+                          {!online && (
+                            <button className={pillGhost} onClick={click(() => setConfirmAct("restart"))}>
+                              <span aria-hidden className="text-[13px] leading-none">↻</span> {t("restartBtn")}
+                            </button>
+                          )}
+                        </>
                       )}
                       <button className={pillGold} onClick={click(() => setMenu(false))}>
                         <PlayIcon className="text-[13px]" /> {t("resume")}
@@ -2865,6 +2868,28 @@ export default function App() {
         </div>
       )}
 
+      {confirmAct && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4" role="dialog" aria-modal="true" aria-label={confirmAct === "restart" ? t("cfRestartT") : solo ? t("cfEndT") : t("cfResignT")}>
+          <div className="glass rise relative w-full max-w-[360px] rounded-[22px] p-5">
+            <span className="gold-rule" />
+            <div className="mb-1.5 font-display text-[20px] font-semibold text-ivory">
+              {confirmAct === "restart" ? "↻ " + t("cfRestartT") : "🏳️ " + (solo ? t("cfEndT") : t("cfResignT"))}
+            </div>
+            <p className="mb-4 text-[13px] leading-normal text-ivory/85">
+              {confirmAct === "restart" ? t("cfRestartB") : solo ? t("cfEndB") : online ? t("cfResignOnline") : t("cfResignB")}
+            </p>
+            <div className="flex gap-2">
+              <ActionButton variant="ghost" onClick={click(() => setConfirmAct(null))}>{t("cancel")}</ActionButton>
+              <ActionButton variant="gold" onClick={click(() => {
+                const a = confirmAct; setConfirmAct(null);
+                if (a === "restart") { doStart(lastStart.current.m, lastStart.current.o); return; }
+                engineRef.current?.resign();
+                if (st?.rules === "practice") { setActive(false); setView("home"); }
+              })}>{confirmAct === "restart" ? t("cfRestartYes") : solo ? t("cfEndYes") : t("cfResignYes")}</ActionButton>
+            </div>
+          </div>
+        </div>
+      )}
       {confirmExit && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4" role="dialog" aria-modal="true" aria-label={t("exitTitle")}>
           <div className="glass rise relative w-full max-w-[360px] rounded-[22px] p-5">

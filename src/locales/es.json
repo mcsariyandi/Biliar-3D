@@ -648,5 +648,16 @@
 "lbEmpty":"Aún no hay jugadores en esta categoría.",
 "lbWinsN":"{n} victorias",
 "lbNote":"Cuentan las victorias de cualquier modo: partida rápida y salas (contra jugadores) y contra la CPU, incluidos torneo y carrera. 2 jugadores en 1 móvil no cuenta. Las victorias contra la CPU se cuentan desde esta versión.",
-"lbAllTime":"Histórico"
+"lbAllTime":"Histórico",
+"restartBtn":"Reiniciar",
+"cfRestartT":"¿Reiniciar?",
+"cfRestartB":"La partida se detiene y empieza de nuevo con la misma configuración. El resultado no se registra.",
+"cfRestartYes":"Sí, reiniciar",
+"cfResignT":"¿Rendirse?",
+"cfResignB":"Perderás esta partida y se registrará como derrota.",
+"cfResignOnline":"Perderás esta partida y tu rival será declarado ganador.",
+"cfResignYes":"Sí, rendirme",
+"cfEndT":"¿Terminar la partida?",
+"cfEndB":"La partida terminará ahora.",
+"cfEndYes":"Sí, terminar"
 }

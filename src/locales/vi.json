@@ -648,5 +648,16 @@
 "lbEmpty":"Chưa có người chơi ở mục này.",
 "lbWinsN":"{n} thắng",
 "lbNote":"Tính thắng ở mọi chế độ: trận nhanh & phòng (đấu người), đấu máy gồm cả giải đấu & sự nghiệp. 2 người trên 1 máy không tính. Trận thắng máy được tính từ phiên bản này.",
-"lbAllTime":"Mọi thời đại"
+"lbAllTime":"Mọi thời đại",
+"restartBtn":"Chơi lại",
+"cfRestartT":"Chơi lại?",
+"cfRestartB":"Ván này sẽ dừng và bắt đầu lại từ đầu với cùng cài đặt. Kết quả không được ghi lại.",
+"cfRestartYes":"Chơi lại",
+"cfResignT":"Đầu hàng?",
+"cfResignB":"Bạn sẽ thua ván này và bị ghi là một trận thua.",
+"cfResignOnline":"Bạn sẽ thua trận này và đối thủ được xử thắng.",
+"cfResignYes":"Đầu hàng",
+"cfEndT":"Kết thúc ván?",
+"cfEndB":"Ván này sẽ kết thúc ngay.",
+"cfEndYes":"Kết thúc"
 }

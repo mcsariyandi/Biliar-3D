@@ -648,5 +648,16 @@
 "lbEmpty":"Aucun joueur dans cette catégorie.",
 "lbWinsN":"{n} victoires",
 "lbNote":"Les victoires de tous les modes comptent : partie rapide et salons (contre joueurs), et contre l'ordi, tournoi et carrière inclus. 2 joueurs sur 1 téléphone ne compte pas. Les victoires contre l'ordi sont comptées à partir de cette version.",
-"lbAllTime":"Depuis toujours"
+"lbAllTime":"Depuis toujours",
+"restartBtn":"Recommencer",
+"cfRestartT":"Recommencer ?",
+"cfRestartB":"La partie s'arrête et reprend depuis le début avec les mêmes réglages. Le résultat n'est pas enregistré.",
+"cfRestartYes":"Oui, recommencer",
+"cfResignT":"Abandonner ?",
+"cfResignB":"Tu perdras cette partie et elle sera comptée comme une défaite.",
+"cfResignOnline":"Tu perdras ce match et ton adversaire sera déclaré vainqueur.",
+"cfResignYes":"Oui, abandonner",
+"cfEndT":"Terminer la partie ?",
+"cfEndB":"La partie va se terminer maintenant.",
+"cfEndYes":"Oui, terminer"
 }

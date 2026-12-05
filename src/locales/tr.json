@@ -648,5 +648,16 @@
 "lbEmpty":"Bu kategoride henüz oyuncu yok.",
 "lbWinsN":"{n} galibiyet",
 "lbNote":"Her moddaki galibiyet sayılır: hızlı maç ve odalar (oyunculara karşı), turnuva ve kariyer dahil bilgisayara karşı. Tek telefonda 2 oyuncu sayılmaz. Bilgisayar galibiyetleri bu sürümden itibaren sayılır.",
-"lbAllTime":"Tüm zamanlar"
+"lbAllTime":"Tüm zamanlar",
+"restartBtn":"Yeniden",
+"cfRestartT":"Yeniden başlatılsın mı?",
+"cfRestartB":"Bu oyun durur ve aynı ayarlarla baştan başlar. Sonuç kaydedilmez.",
+"cfRestartYes":"Evet, yeniden başlat",
+"cfResignT":"Pes et?",
+"cfResignB":"Bu oyunu kaybedersin ve mağlubiyet olarak kaydedilir.",
+"cfResignOnline":"Bu maçı kaybedersin ve rakibin kazanmış sayılır.",
+"cfResignYes":"Evet, pes et",
+"cfEndT":"Oyun bitirilsin mi?",
+"cfEndB":"Bu oyun şimdi bitecek.",
+"cfEndYes":"Evet, bitir"
 }

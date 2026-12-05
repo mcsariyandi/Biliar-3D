@@ -648,5 +648,16 @@
 "lbEmpty":"Ancora nessun giocatore in questa categoria.",
 "lbWinsN":"{n} vittorie",
 "lbNote":"Contano le vittorie in ogni modalità: partita rapida e stanze (contro giocatori) e contro il computer, inclusi torneo e carriera. 2 giocatori su 1 telefono non conta. Le vittorie contro il computer si contano da questa versione.",
-"lbAllTime":"Di sempre"
+"lbAllTime":"Di sempre",
+"restartBtn":"Ricomincia",
+"cfRestartT":"Ricominciare?",
+"cfRestartB":"La partita si interrompe e ricomincia dall'inizio con le stesse impostazioni. Il risultato non viene registrato.",
+"cfRestartYes":"Sì, ricomincia",
+"cfResignT":"Arrendersi?",
+"cfResignB":"Perderai questa partita e verrà registrata come sconfitta.",
+"cfResignOnline":"Perderai questa partita e l'avversario sarà dichiarato vincitore.",
+"cfResignYes":"Sì, mi arrendo",
+"cfEndT":"Terminare la partita?",
+"cfEndB":"La partita terminerà ora.",
+"cfEndYes":"Sì, termina"
 }
