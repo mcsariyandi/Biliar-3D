@@ -1,6 +1,7 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- ✋ **Bar tenaga tidak lagi memicu kamera** — sambil menahan bidikan di meja dengan satu jari, kamu bisa menarik bar tenaga (atau spin dan angkat stik) dengan jari lain tanpa kamera berubah ke mode Bebas. Kamera hanya ikut bergerak bila dua jari menyentuh area meja.
 - 🎨 **Kain bermotif dibuat jauh lebih realistis**: **Kamuflase** woodland asli bertepi tajam seperti hasil cetak, **Sakura** dengan dahan berkulit kayu dan bunga lima kelopak lengkap dengan benang sari serta kelopak yang berguguran, **Kerajaan** berupa beludru biru dengan damask fleur-de-lis timbul dan bordir benang emas (pinggiran, sulur di sudut, lambang mahkota dan daun salam), **Samudra** dengan pantulan cahaya air (kaustik) yang bergerak, **Galaksi** dengan nebula, jalur debu, Bima Sakti dan ribuan bintang yang berkelip, serta **Karbon** berupa anyaman twill mengilap.
 - 🛍️ **Pratinjau toko sesuai aslinya** — memilih kain bermotif di toko menampilkan gambar kain yang sebenarnya, jadi yang kamu beli sama dengan yang terlihat.
 - 🎱 **Stik tidak lagi menembus bola** — bila ada bola di bawah jalur stik, stik otomatis terangkat melewatinya seperti pemain sungguhan.

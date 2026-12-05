@@ -1636,17 +1636,32 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
   function canInput() { return !menuOpen && !overOpen && !rp && gameActive && state === "aim" && localTurn(); }
   function toFree() { if (camMode !== "free") { Object.assign(camT, cam); camMode = "free"; notify(true); } }
   const syncCam = () => { Object.assign(cam, camT); for (const b of balls) if (b) b.d = true; camTouch(); };
+  /** zona kontrol (bar tenaga, spin, angkat stik): sentuhan di sini tidak pernah dihitung sebagai gerakan kamera */
+  const CTL = { power: 1, spin: 1, elev: 1 };
+  function ctlZone(x, y) {
+    if (!L.sl || (net && net.me < 0) || rules === "editor") return null;
+    const s = L.sl;
+    if (Math.abs(y - elevY()) < 15 && Math.abs(x - L.sp.cx) < L.sp.r + L.sp.pad + 6) return "elev";
+    if (Math.hypot(x - L.sp.cx, y - L.sp.cy) <= L.sp.r + 14) return "spin";
+    if (x >= s.x - 12 && x <= s.x + s.w + 12 && y >= s.y - 8 && y <= s.y + s.h + 8) return "power";
+    return null;
+  }
   cv.addEventListener("pointerdown", (e) => {
     e.preventDefault(); sfx.init();
     if (menuOpen) return;
-    allP.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const ctl = e.pointerType === "mouse" && e.button !== 0 ? null : ctlZone(e.clientX, e.clientY);
+    if (!ctl) allP.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (e.pointerType === "mouse" && (e.button === 1 || e.button === 2)) {
       toFree(); gest = { type: e.button === 2 ? "orbit" : "pan", id: e.pointerId, x: e.clientX, y: e.clientY };
       try { cv.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
       return;
     }
-    if (allP.size === 2) {
-      ptrs.clear(); power = 0; toFree();
+    if (!ctl && allP.size === 2) {
+      // dua jari di meja = cubit/putar kamera; jari yang sedang memegang bar tenaga/spin tetap berfungsi
+      let held = false;
+      for (const [id, q] of ptrs) { if (CTL[q.mode]) held = true; else ptrs.delete(id); }
+      if (!held) power = 0;
+      toFree();
       const [a, b] = [...allP.values()];
       gest = { type: "pinch", d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, a0: Math.atan2(b.y - a.y, b.x - a.x), z0: camT.zoom, yaw0: camT.yaw, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
       return;
@@ -1659,11 +1674,11 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
       if (hit >= 0 && hd < lim) { ptrs.set(e.pointerId, { mode: "edball", n: hit, sx: e.clientX, sy: e.clientY, moved: 0 }); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } }
       return;
     }
-    if (!canInput() || gest) return;
-    const x = e.clientX, y = e.clientY, s = L.sl;
-    if (Math.abs(y - elevY()) < 15 && Math.abs(x - L.sp.cx) < L.sp.r + L.sp.pad + 6) { ptrs.set(e.pointerId, { mode: "elev" }); setElev(x); }
-    else if (Math.hypot(x - L.sp.cx, y - L.sp.cy) <= L.sp.r + 14) { ptrs.set(e.pointerId, { mode: "spin" }); setSpin(x, y); }
-    else if (x >= s.x - 12 && x <= s.x + s.w + 12 && y >= s.y - 8 && y <= s.y + s.h + 8) { ptrs.set(e.pointerId, { mode: "power" }); setPowerFromY(y); }
+    if (!canInput() || (gest && !ctl)) return;
+    const x = e.clientX, y = e.clientY;
+    if (ctl === "elev") { ptrs.set(e.pointerId, { mode: "elev" }); setElev(x); }
+    else if (ctl === "spin") { ptrs.set(e.pointerId, { mode: "spin" }); setSpin(x, y); }
+    else if (ctl === "power") { ptrs.set(e.pointerId, { mode: "power" }); setPowerFromY(y); }
     else {
       const c = balls[0], pc = P(c.x, c.y, R), pe = P(c.x + R, c.y, R), rpx = Math.hypot(pe.x - pc.x, pe.y - pc.y);
       if (ballInHand && Math.hypot(x - pc.x, y - pc.y) < Math.max(40, rpx * 2.6)) ptrs.set(e.pointerId, { mode: "cue" });
@@ -1672,8 +1687,9 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     try { cv.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
   }, { passive: false, signal: ac.signal });
   cv.addEventListener("pointermove", (e) => {
-    if (allP.has(e.pointerId)) allP.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (gest) {
+    const camPtr = allP.has(e.pointerId);
+    if (camPtr) allP.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gest && (camPtr || !ptrs.has(e.pointerId))) {
       e.preventDefault();
       if (gest.type === "pinch" && allP.size >= 2) {
         const [a, b] = [...allP.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, ang = Math.atan2(b.y - a.y, b.x - a.x), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -1720,9 +1736,9 @@ export function createEngine(cv: HTMLCanvasElement, hooks: Hooks, initial: Setti
     }
   }, { passive: false, signal: ac.signal });
   function endPtr(e, cancel) {
-    allP.delete(e.pointerId);
-    if (gest) {
-      if (gest.type === "pinch") { if (allP.size < 2) { gest = null; ptrs.clear(); } }
+    const camPtr = allP.delete(e.pointerId);
+    if (gest && (camPtr || !ptrs.has(e.pointerId))) {
+      if (gest.type === "pinch") { if (allP.size < 2) { gest = null; for (const [id, q] of ptrs) if (!CTL[q.mode]) ptrs.delete(id); } }
       else if (e.pointerId === gest.id) gest = null;
       notify(true); return;
     }
