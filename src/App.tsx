@@ -8,6 +8,7 @@ import * as store from "./game/store";
 import { ROUND_KEYS, champion, newTournament, report, yourMatch, type TState } from "./game/tournament";
 import { CLOTHS, CUES, NEONS, WOODS, BALLSETS, RARITY_COL, FX_ICON, clothPalette, cueSwatch, neonSwatch, woodSwatch, cueById, clothById, ballSetById, itemKey, type ShopKind } from "./game/themes";
 import { cuePreviewUrl } from "./game/render3d";
+import { clothPreviewUrl } from "./game/cloths";
 import { Link, Matchmaker, Spectator, watchLive, NET_VERSION, claimNick, nickKey, cleanCode, newRoomCode, postDaily, fetchDaily, myDeviceId, type Role, type DailyEntry, type LiveMatch } from "./game/net";
 import { cleanChat, CHAT_MAX, QUICK_CHAT, ChatCrypto } from "./game/chat";
 import { addHighlight, listHighlights, getHighlight, removeHighlight, type HlMeta } from "./game/highlights";
@@ -1808,6 +1809,15 @@ export default function App() {
     if (!u) { try { u = cuePreviewUrl(cueById(id), 560, 30); } catch { u = ""; } prevCache.current.set(id, u); }
     return u;
   };
+  // pratinjau kain bermotif dibuat sebentar setelah dipilih (perhitungannya berat)
+  const [clothPrev, setClothPrev] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!shopSel || shopSel.k !== "cloth") return;
+    const pat = clothById(shopSel.id).pattern;
+    if (!pat || clothPrev[pat]) return;
+    const tm = window.setTimeout(() => { try { const u = clothPreviewUrl(pat); setClothPrev((m) => ({ ...m, [pat]: u })); } catch { /* abaikan */ } }, 60);
+    return () => clearTimeout(tm);
+  }, [shopSel]);
   const inUse = (k: ShopKind, id: string) => (k === "cue" ? settings.cue : k === "cloth" ? settings.cloth : settings.balls) === id;
   const useItem = (k: ShopKind, id: string) => upd(k === "cue" ? { cue: id } : k === "cloth" ? { cloth: id } : { balls: id });
   const tapItem = (k: ShopKind, id: string) => { setShopSel({ k, id }); setShopMsg(""); if (store.itemUnlocked(k, id)) useItem(k, id); };
@@ -1838,7 +1848,11 @@ export default function App() {
           <button aria-label="✕" onClick={click(() => setShopSel(null))} className="btn-ghost cursor-pointer rounded-full px-2 py-0.5 text-[12px]">✕</button>
         </div>
         {k === "cue" && <img alt="" src={cuePrev(id)} className="h-[22px] w-full object-fill drop-shadow-[0_3px_6px_rgba(0,0,0,.6)]" />}
-        {k === "cloth" && <div className="h-9 w-full rounded-xl shadow-[inset_0_1px_0_rgba(255,255,255,.2)]" style={{ background: clothPalette(it).swatch }} />}
+        {k === "cloth" && (it.pattern
+          ? (clothPrev[it.pattern]
+            ? <img alt="" src={clothPrev[it.pattern]} className="h-[88px] w-full rounded-xl object-cover shadow-[0_3px_10px_rgba(0,0,0,.5)]" />
+            : <div className="grid h-[88px] w-full place-items-center rounded-xl text-[11px] text-mute" style={{ background: clothPalette(it).swatch }}>…</div>)
+          : <div className="h-9 w-full rounded-xl shadow-[inset_0_1px_0_rgba(255,255,255,.2)]" style={{ background: clothPalette(it).swatch }} />)}
         {k === "balls" && (
           <div className="flex justify-between gap-1">
             {it.cols.map((c: number[], i: number) => (
@@ -1887,7 +1901,7 @@ export default function App() {
         <FieldLabel>{t("cuCloth")}</FieldLabel>
         <div role="radiogroup" className="flex flex-wrap gap-1.5">
           {CLOTHS.map((c) => (
-            <Swatch key={c.id} label={td("cloth_" + c.id)} bg={clothPalette(c).swatch} on={settings.cloth === c.id}
+            <Swatch key={c.id} label={td("cloth_" + c.id)} bg={c.pattern && clothPrev[c.pattern] ? `center / cover url(${clothPrev[c.pattern]})` : clothPalette(c).swatch} on={settings.cloth === c.id}
               rarity={c.rarity ? RARITY_COL[c.rarity] : undefined} dim={!store.itemUnlocked("cloth", c.id)} tag={itemTag("cloth", c.id, c.price)}
               onClick={click(() => tapItem("cloth", c.id))} />
           ))}

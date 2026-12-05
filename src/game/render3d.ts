@@ -7,6 +7,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { bakeCloth } from "./cloths";
 
 export type Quality = "high" | "med" | "low";
 
@@ -303,108 +304,12 @@ export function cuePreviewUrl(skin, w = 560, h = 30) {
   return o.toDataURL();
 }
 
-/** Motif kain meja (dibuat halus supaya bola tetap mudah terlihat). Mengembalikan tekstur emisif (lava) atau null. */
-function paintClothPattern(c2, pat, cx0, cy0, cxw, cyh, pw, ph, CS) {
-  const r = rng(hashStr(pat) + 17);
-  c2.save();
-  if (pat === "galaxy") {
-    for (let i = 0; i < 14; i++) {
-      const x = cx0 + r() * cxw, y = cy0 + r() * cyh, rad = 60 + r() * 160, g = c2.createRadialGradient(x, y, 0, x, y, rad);
-      const col = ["255,122,217", "111,182,255", "160,110,255"][i % 3];
-      g.addColorStop(0, `rgba(${col},.16)`); g.addColorStop(1, `rgba(${col},0)`); c2.fillStyle = g; c2.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-    }
-    for (let i = 0; i < 900; i++) { c2.fillStyle = `rgba(255,255,255,${0.15 + r() * 0.5})`; const s0 = r() < 0.06 ? 1.3 : 0.55; c2.fillRect(cx0 + r() * cxw, cy0 + r() * cyh, s0, s0); }
-  } else if (pat === "camo") {
-    const cols = ["rgba(40,52,24,.55)", "rgba(110,120,70,.38)", "rgba(25,30,14,.5)", "rgba(80,92,48,.45)"];
-    for (let i = 0; i < 260; i++) { c2.fillStyle = cols[i % 4]; c2.beginPath(); c2.ellipse(cx0 + r() * cxw, cy0 + r() * cyh, 14 + r() * 34, 9 + r() * 22, r() * 3, 0, TAU); c2.fill(); }
-  } else if (pat === "royal") {
-    c2.strokeStyle = "rgba(212,175,55,.32)"; c2.lineWidth = 1.4; c2.strokeRect(16, 16, W - 32, H - 32);
-    c2.strokeStyle = "rgba(212,175,55,.18)"; c2.lineWidth = 0.8; c2.strokeRect(21, 21, W - 42, H - 42);
-    const cx = W / 2, cy = H / 2;
-    c2.strokeStyle = "rgba(212,175,55,.3)"; c2.lineWidth = 1.6; c2.beginPath(); c2.arc(cx, cy, 52, 0, TAU); c2.stroke();
-    c2.lineWidth = 0.8; c2.beginPath(); c2.arc(cx, cy, 46, 0, TAU); c2.stroke();
-    for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU; c2.beginPath(); c2.moveTo(cx + Math.cos(a) * 46, cy + Math.sin(a) * 46); c2.lineTo(cx + Math.cos(a) * (k % 2 ? 36 : 28), cy + Math.sin(a) * (k % 2 ? 36 : 28)); c2.stroke(); }
-    // mahkota kecil
-    c2.fillStyle = "rgba(212,175,55,.3)"; c2.beginPath(); c2.moveTo(cx - 16, cy + 8); c2.lineTo(cx - 16, cy - 6); c2.lineTo(cx - 8, cy + 1); c2.lineTo(cx, cy - 12); c2.lineTo(cx + 8, cy + 1); c2.lineTo(cx + 16, cy - 6); c2.lineTo(cx + 16, cy + 8); c2.closePath(); c2.fill();
-    for (const [x, y] of [[40, 40], [W - 40, 40], [40, H - 40], [W - 40, H - 40]]) { c2.save(); c2.translate(x, y); c2.rotate(Math.PI / 4); c2.strokeStyle = "rgba(212,175,55,.28)"; c2.strokeRect(-6, -6, 12, 12); c2.restore(); }
-  } else if (pat === "ocean") {
-    c2.lineWidth = 1.1;
-    for (let i = 0; i < 420; i++) {
-      let x = cx0 + r() * cxw, y = cy0 + r() * cyh; c2.strokeStyle = `rgba(200,250,255,${0.05 + r() * 0.08})`; c2.beginPath(); c2.moveTo(x, y);
-      for (let j = 0; j < 4; j++) { const nx = x + (r() - 0.5) * 50, ny = y + (r() - 0.5) * 50; c2.quadraticCurveTo((x + nx) / 2 + (r() - 0.5) * 20, (y + ny) / 2 + (r() - 0.5) * 20, nx, ny); x = nx; y = ny; }
-      c2.stroke();
-    }
-  } else if (pat === "carbon") {
-    const sz = 5;
-    for (let y = cy0, row = 0; y < cy0 + cyh; y += sz, row++) for (let x = cx0 + ((row % 2) * sz) / 2, col = 0; x < cx0 + cxw; x += sz, col++) {
-      c2.fillStyle = (row + col) % 2 ? "rgba(255,255,255,.045)" : "rgba(0,0,0,.12)"; c2.fillRect(x, y, sz * 0.92, sz * 0.92);
-    }
-  } else if (pat === "sakura") {
-    for (let i = 0; i < 110; i++) {
-      const x = cx0 + r() * cxw, y = cy0 + r() * cyh, rad = 3 + r() * 4, a0 = r() * TAU;
-      c2.fillStyle = `rgba(255,${215 + r() * 40 | 0},235,${0.1 + r() * 0.12})`;
-      for (let k = 0; k < 5; k++) { const a = a0 + (k / 5) * TAU; c2.beginPath(); c2.ellipse(x + Math.cos(a) * rad, y + Math.sin(a) * rad, rad * 0.8, rad * 0.5, a, 0, TAU); c2.fill(); }
-    }
-  } else if (pat === "lava") {
-    // kerak lava: lempeng batuan vulkanik (Worley/Voronoi) dengan retakan magma yang menyala.
-    // Dihitung per piksel sekali saat meja dibangun; albedo + peta emisif (bercahaya) dari data yang sama.
-    const RW = 768, RH = Math.round((RW * cyh) / cxw), ck = [RW, RH, cx0, cy0, cxw, cyh].join(",");
-    if (!LAVA_CACHE || LAVA_CACHE.k !== ck) LAVA_CACHE = { k: ck, ...lavaBake(RW, RH, cx0, cy0, cxw, cyh) };
-    const { alb, emc } = LAVA_CACHE;
-    c2.imageSmoothingEnabled = true; c2.drawImage(alb, cx0, cy0, cxw, cyh);
-    const ec = mkCanvas(pw, ph), ex = ec.getContext("2d");
-    ex.imageSmoothingEnabled = true; ex.drawImage(emc, 0, 0, pw, ph);
-    c2.restore();
-    const t = new THREE.CanvasTexture(ec); t.colorSpace = THREE.SRGBColorSpace; t.userData = { lava: true }; return t;
-  }
-  c2.restore();
-  return null;
-}
-/** dihitung sekali per sesi (berat), lalu dipakai ulang setiap meja dibangun */
-let LAVA_CACHE = null;
-function lavaBake(RW, RH, cx0, cy0, cxw, cyh) {
-  {
-    const alb = mkCanvas(RW, RH), ax = alb.getContext("2d"), ai = ax.createImageData(RW, RH), ad = ai.data;
-    const emc = mkCanvas(RW, RH), emx = emc.getContext("2d"), ei = emx.createImageData(RW, RH), ed = ei.data;
-    const hsh = (x, y) => { let h = (x * 374761393 + y * 668265263) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-      const a = hsh(xi, yi), b = hsh(xi + 1, yi), c = hsh(xi, yi + 1), d = hsh(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
-    const fbm = (x, y, o) => { let s = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += vn(x * f, y * f) * a; n += a; a *= 0.5; f *= 2.03; } return s / n; };
-    const CSZ = 66; // ukuran rata-rata lempeng kerak (satuan meja)
-    const seed = (gx, gy) => [(gx + 0.12 + hsh(gx + 91, gy + 7) * 0.76) * CSZ, (gy + 0.12 + hsh(gx + 3, gy + 177) * 0.76) * CSZ];
-    const mix = (a, b, t) => a + (b - a) * t, sm = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-    for (let j = 0; j < RH; j++) {
-      for (let i = 0; i < RW; i++) {
-        const u0 = cx0 + ((i + 0.5) / RW) * cxw, v0 = cy0 + ((j + 0.5) / RH) * cyh;
-        // lengkungkan ruang supaya retakan tidak lurus
-        const u = u0 + (fbm(u0 * 0.018, v0 * 0.018, 2) - 0.5) * 22, v = v0 + (fbm(u0 * 0.018 + 40, v0 * 0.018 + 9, 2) - 0.5) * 22;
-        const gx = Math.floor(u / CSZ), gy = Math.floor(v / CSZ);
-        let f1 = 1e9, f2 = 1e9, id = 0;
-        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
-          const [sx, sy] = seed(gx + ox, gy + oy), d = Math.hypot(u - sx, v - sy);
-          if (d < f1) { f2 = f1; f1 = d; id = (gx + ox) * 131 + (gy + oy); } else if (d < f2) f2 = d;
-        }
-        const e = f2 - f1; // ~2× jarak ke tepi lempeng
-        const heat = sm(0.36, 0.74, fbm(u0 * 0.0055 + 13, v0 * 0.0055 + 5, 3)); // zona panas skala besar
-        const wid = 0.55 + 1.7 * fbm(u * 0.035 + 7, v * 0.035, 2) * (0.35 + heat);
-        const core = sm(wid, wid * 0.15, e);
-        const glow = Math.exp(-e / (2.2 + 4.5 * heat));
-        const hot = 0.12 + 0.88 * heat;
-        // kerak: batu basal gelap berpori, tiap lempeng sedikit beda warna, tepi lempeng terpanggang kemerahan
-        const rock = fbm(u * 0.11, v * 0.11, 2), pt = hsh(id, 5), pore = vn(u * 0.6, v * 0.6) > 0.82 ? 0.55 : 1;
-        let cr = mix(14, 46, rock * 0.75 + pt * 0.25) * pore, cg = mix(10, 32, rock * 0.75 + pt * 0.25) * pore, cb = mix(9, 26, rock * 0.7 + pt * 0.2) * pore;
-        cr += glow * hot * 75; cg += glow * hot * 14; cb += glow * hot * 3;
-        // warna magma: merah tua → jingga → kuning keputihan di inti retakan yang paling panas
-        const k = core * hot;
-        const mr = 255 * Math.min(1, 0.55 + k * 0.9), mg = 255 * Math.min(1, 0.06 + k * k * 0.95), mb = 255 * Math.min(1, k * k * k * 0.6);
-        const o = (j * RW + i) * 4;
-        ad[o] = Math.min(255, mix(cr, mr, core)); ad[o + 1] = Math.min(255, mix(cg, mg, core)); ad[o + 2] = Math.min(255, mix(cb, mb, core)); ad[o + 3] = 255;
-        ed[o] = Math.min(255, mr * k + 255 * glow * hot * 0.2); ed[o + 1] = Math.min(255, mg * k + 60 * glow * hot * 0.2); ed[o + 2] = Math.min(255, mb * k + 8 * glow * hot * 0.2); ed[o + 3] = 255;
-      }
-    }
-    ax.putImageData(ai, 0, 0); emx.putImageData(ei, 0, 0);
-    return { alb, emc };
-  }
+/** Motif kain meja: tekstur realistis dari cloths.ts digambar ke kanvas kain. */
+function paintClothPattern(c2, pat, cx0, cy0, cxw, cyh) {
+  const r = bakeCloth(pat, cx0, cy0, cxw, cyh, W, H);
+  if (!r) return null;
+  c2.save(); c2.imageSmoothingEnabled = true; c2.drawImage(r.alb, cx0, cy0, cxw, cyh); c2.restore();
+  return r;
 }
 
 /* ======================================================================= */
@@ -468,7 +373,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
 
   /* ====== Meja ====== */
   let T = null; // parameter meja aktif
-  let tableKey = "", neonMats = [], lavaMat = null;
+  let tableKey = "", neonMats = [], clothAnim = null;
   function setTable(p) {
     // p: { rules, neon, cloth:{h,s}, woodStops, neonA, neonB, pockets, R, headX, footX, snl, colourIds }
     const key = JSON.stringify([p.rules === "snooker" ? "s" : p.rules === "carom" ? "c" : "p", p.neon, p.cloth, p.woodStops, p.neon ? [p.neonA, p.neonB] : 0, p.R, quality, p.venue]);
@@ -492,7 +397,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     const cL = p.cloth.l != null ? p.cloth.l : p.cloth.s < 15 ? 30 : 27, cPat = neon ? null : p.cloth.pattern;
     const clothAlb = neon ? shadeH(CY, 0.11) : `hsl(${p.cloth.h},${Math.max(0, p.cloth.s - 4)}%,${cL}%)`;
     const clothHi = neon ? shadeH(CY, 0.17) : `hsl(${p.cloth.h},${Math.max(0, p.cloth.s - 10)}%,${cL + 4}%)`;
-    let clothEm = null;
+    let clothEm = null, clothAnimKind = "";
 
     /* -- kain (tekstur 2048 untuk area di bawah bantalan juga) -- */
     const cx0 = -DCU, cy0 = -DCU, cxw = W + 2 * DCU, cyh = H + 2 * DCU, CS = 2048 / cxw;
@@ -511,7 +416,13 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
         c2.globalAlpha = 0.5; c2.fillStyle = lg; c2.fillRect(-300, -300, 600, 600); c2.restore();
       }
       c2.globalAlpha = 1;
-      if (cPat) clothEm = paintClothPattern(c2, cPat, cx0, cy0, cxw, cyh, cc.width, cc.height, CS);
+      const pr = cPat ? paintClothPattern(c2, cPat, cx0, cy0, cxw, cyh) : null;
+      if (pr && pr.em) { clothEm = new THREE.CanvasTexture(pr.em); clothEm.colorSpace = THREE.SRGBColorSpace; }
+      else if (pr && pr.tile) {
+        clothEm = new THREE.CanvasTexture(pr.tile); clothEm.colorSpace = THREE.SRGBColorSpace;
+        clothEm.wrapS = clothEm.wrapT = THREE.RepeatWrapping; clothEm.repeat.set(cxw / pr.tileSize, cyh / pr.tileSize);
+      }
+      clothAnimKind = pr && pr.anim ? pr.anim : "";
       // arah sapuan bulu kain
       for (let i = 0; i < 900; i++) { c2.fillStyle = rand() < 0.5 ? "rgba(255,255,255,.022)" : "rgba(0,0,0,.035)"; c2.fillRect(cx0 + rand() * cxw, cy0 + rand() * cyh, 40 + rand() * 220, 0.5 + rand() * 1.2); }
       // bekas kapur tipis
@@ -563,9 +474,9 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     const bump = feltNoise.clone(); bump.userData = {}; bump.repeat.set(26, 13); bump.needsUpdate = true;
     const clothMat = new THREE.MeshStandardMaterial({
       map: clothTex, roughness: 0.95, metalness: 0, bumpMap: bump, bumpScale: 0.35, envMapIntensity: 0.25,
-      emissive: neon || clothEm ? new THREE.Color(0xffffff) : new THREE.Color(0), emissiveMap: neon ? clothTex : clothEm, emissiveIntensity: neon ? 0.55 : clothEm ? 1 : 0,
+      emissive: neon || clothEm ? new THREE.Color(0xffffff) : new THREE.Color(0), emissiveMap: neon ? clothTex : clothEm, emissiveIntensity: neon ? 0.55 : clothEm ? (clothAnimKind === "ocean" ? 0.45 : clothAnimKind === "galaxy" ? 0.9 : 1) : 0,
     });
-    lavaMat = clothEm && cPat === "lava" ? clothMat : null;
+    clothAnim = clothEm && clothAnimKind ? { mat: clothMat, tex: clothEm, kind: clothAnimKind } : null;
     if (neon) neonMats.push([clothMat, 0.45, 0.2]);
     const slateMat = new THREE.MeshStandardMaterial({ color: 0x15110d, roughness: 0.9 });
 
@@ -1090,7 +1001,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     return n;
   }
   const _up = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3();
-  function poseCue(c) {
+  function poseCue(c, balls?) {
     for (const m of cueCache.values()) m.visible = false;
     if (!c) { cueMesh = null; return; }
     cueMesh = cueCache.get(sideKeys[c.side || 0] || sideKeys[0]) || null;
@@ -1109,6 +1020,20 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
       sd = Math.max(sd, 1.5);
       const need = ((T && T.HW) || 19) + 4.8 * kk + 1.2;
       elev = Math.max(elev, Math.min(1.15, Math.atan2(Math.max(0, need - h0), sd)));
+      // bola lain di bawah jalur stik: angkat stik melewatinya, seperti pemain sungguhan (stik tidak menembus bola)
+      if (balls) {
+        const len = cueMesh.userData.len || 600, rAt = cueMesh.userData.rAt;
+        for (let n = 1; n < balls.length; n++) {
+          const b = balls[n]; if (!b || !b.in) continue;
+          const dx = b.x - tx, dy = b.y - ty, s = dx * bx + dy * by;
+          if (s <= R * 0.5 || s > len) continue;
+          const lat = Math.abs(dx * by - dy * bx), rc = rAt ? rAt(Math.min(1, s / len)) : 3, reach = R + rc + 0.8;
+          if (lat >= reach) continue;
+          // tinggi permukaan bola pada jarak samping itu + tebal stik
+          const top = R + Math.sqrt(Math.max(0, R * R - Math.max(0, lat - rc) ** 2)) + rc + 0.8 + (b.z || 0);
+          elev = Math.max(elev, Math.min(1.15, Math.atan2(Math.max(0, top - h0), s)));
+        }
+      }
     }
     cueMesh.position.set(tx - W / 2, h0, ty - H / 2);
     _dir.set(-ca * Math.cos(elev), Math.sin(elev), -sa * Math.cos(elev)).normalize();
@@ -1357,7 +1282,7 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
       const bb = BM[s.n]; if (bb) { bb.blob.visible = false; if (bb.halo) bb.halo.visible = false; }
     }
     // stik
-    poseCue(fr.cue);
+    poseCue(fr.cue, fr.balls);
     const fdt = clamp((now - (lastT || now)) / 1000, 0, 0.05);
     if (cueMesh && cueMesh.visible) emitCueFx(cueMesh, fdt, now);
     const nFx = stepSys(sysAdd, fdt, now) + stepSys(sysNorm, fdt, now);
@@ -1446,7 +1371,12 @@ export function createRenderer3D(glc: HTMLCanvasElement) {
     if (ghostRing.visible) sig += "gh" + q(ghostRing.position.x) + q(ghostRing.position.z);
     if (bihRing.visible || np > 0 || nf || fr.sinking.length || fxLive) sig += "anim" + now;
     // magma berdenyut pelan (±11 fps saja agar hemat baterai)
-    if (lavaMat && quality !== "low") { const tt = now / 1000; lavaMat.emissiveIntensity = 0.85 + 0.2 * Math.sin(tt * 1.25) + 0.07 * Math.sin(tt * 3.9 + 1); sig += "lv" + Math.floor(now / 90); }
+    if (clothAnim && quality !== "low") {
+      const tt = now / 1000, ca = clothAnim;
+      if (ca.kind === "lava") { ca.mat.emissiveIntensity = 0.85 + 0.2 * Math.sin(tt * 1.25) + 0.07 * Math.sin(tt * 3.9 + 1); sig += "cl" + Math.floor(now / 90); }
+      else if (ca.kind === "ocean") { ca.tex.offset.set(tt * 0.011, tt * 0.0065 + 0.02 * Math.sin(tt * 0.4)); ca.mat.emissiveIntensity = 0.42 + 0.08 * Math.sin(tt * 0.9); sig += "cl" + Math.floor(now / 70); }
+      else if (ca.kind === "galaxy") { ca.mat.emissiveIntensity = 0.85 + 0.12 * Math.sin(tt * 1.6) + 0.05 * Math.sin(tt * 5.3); sig += "cl" + Math.floor(now / 140); }
+    }
     if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = objSig !== lastObjSig || forceShadow;
     const draw = recMode || sig !== lastSig || forceShadow;
     if (draw) { if (composer) composer.render(); else renderer.render(scene, camera); lastSig = sig; }

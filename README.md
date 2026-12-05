@@ -49,7 +49,7 @@ atau duel online melawan teman maupun pemain acak.
 - **Level & XP** dari setiap game, bola masuk, dan kemenangan.
 - **17 pencapaian**, mulai dari kemenangan pertama hingga massé yang masuk.
 - **Koin** dari menang, trick shot, Tantangan Harian, pencapaian, naik level, hadiah login harian (7 hari beruntun, sampai 500 koin), dan hadiah akhir musim.
-- **Toko** berisi 19 stik, 17 kain meja, dan 6 set bola dengan tingkat Biasa, Langka, Epik, dan Legendaris. Stik Epik dan Legendaris punya **efek**: api, listrik, galaksi, pelangi, kelopak sakura, kilau emas, embun es, dan asap gaib, plus ledakan cahaya saat menyodok. Kain bermotif antara lain Galaksi, Lava (kerak batuan vulkanik dengan retakan magma yang berdenyut), Kerajaan, Samudra, Kamuflase, Karbon, dan Sakura.
+- **Toko** berisi 19 stik, 17 kain meja, dan 6 set bola dengan tingkat Biasa, Langka, Epik, dan Legendaris. Stik Epik dan Legendaris punya **efek**: api, listrik, galaksi, pelangi, kelopak sakura, kilau emas, embun es, dan asap gaib, plus ledakan cahaya saat menyodok. Kain bermotif realistis: Galaksi (nebula & bintang berkelip), Lava (kerak batuan vulkanik dengan retakan magma yang berdenyut), Kerajaan (beludru, damask timbul & bordir emas), Samudra (kaustik cahaya air yang bergerak), Kamuflase, Karbon (anyaman twill), dan Sakura (dahan & bunga sakura). Pratinjau di toko menampilkan kain yang sebenarnya.
 - **Lawan komputer memilih stiknya sendiri** (makin sulit lawannya, makin langka stiknya), dan selalu berbeda dari stikmu.
 - **Sorotan pukulan** — pukulan keren (combo, bank shot, jump, massé, atau beberapa bola sekaligus) tersimpan otomatis dan bisa diputar ulang atau direkam jadi video.
 - Kustomisasi kayu meja dan warna neon.

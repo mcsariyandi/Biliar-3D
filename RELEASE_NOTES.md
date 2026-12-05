@@ -1,6 +1,9 @@
 ## 🎱 Biliar 3D v13
 
 ### Baru di versi ini
+- 🎨 **Kain bermotif dibuat jauh lebih realistis**: **Kamuflase** woodland asli bertepi tajam seperti hasil cetak, **Sakura** dengan dahan berkulit kayu dan bunga lima kelopak lengkap dengan benang sari serta kelopak yang berguguran, **Kerajaan** berupa beludru biru dengan damask fleur-de-lis timbul dan bordir benang emas (pinggiran, sulur di sudut, lambang mahkota dan daun salam), **Samudra** dengan pantulan cahaya air (kaustik) yang bergerak, **Galaksi** dengan nebula, jalur debu, Bima Sakti dan ribuan bintang yang berkelip, serta **Karbon** berupa anyaman twill mengilap.
+- 🛍️ **Pratinjau toko sesuai aslinya** — memilih kain bermotif di toko menampilkan gambar kain yang sebenarnya, jadi yang kamu beli sama dengan yang terlihat.
+- 🎱 **Stik tidak lagi menembus bola** — bila ada bola di bawah jalur stik, stik otomatis terangkat melewatinya seperti pemain sungguhan.
 - 🌋 **Kain Lava dibuat ulang** — sekarang berupa kerak batuan vulkanik dengan retakan magma yang menyala dan berdenyut pelan, bukan sekadar garis. Bola tetap mudah terlihat.
 - 👥 **Teman** — cari pemain lewat nickname dan tambahkan sebagai teman, walau belum pernah bertanding. Lihat siapa yang online atau sedang bermain, lalu tekan *Ajak* untuk langsung main bersama tanpa bertukar kode.
 - 🪙 **Koin & toko** — koin didapat dari menang, trick shot, Tantangan Harian, pencapaian, naik level, dan **hadiah login harian** (7 hari beruntun, hari ke-7 dapat 500 koin). Pemain lama langsung mendapat koin awal sesuai progresnya.
